@@ -24,7 +24,16 @@ const links = [
 		<span class="bar-screw bar-screw--bl" aria-hidden="true"></span>
 		<span class="bar-screw bar-screw--br" aria-hidden="true"></span>
 
-		<a href="/" class="bar-nav-name">Narayan Ashanahalli</a>
+		<a href="/" class="bar-nav-logo" aria-label="Narayan Ashanahalli — home">
+			<img
+				id="bar-logo-happy"
+				src="/logos/happy 1.png"
+				alt=""
+				width="28"
+				height="28"
+				decoding="async"
+			/>
+		</a>
 
 		<nav class="bar-nav-links" aria-label="Primary">
 			{
@@ -42,6 +51,24 @@ const links = [
 		</nav>
 	</div>
 </header>
+
+<script>
+	function setupBarLogo() {
+		const img = document.getElementById("bar-logo-happy") as HTMLImageElement | null;
+		if (!img) return;
+		const frames = ["/logos/happy 1.png", "/logos/happy 2.png", "/logos/happy 3.png"];
+		let i = 0;
+		const w = window as any;
+		if (w._barLogoInterval) clearInterval(w._barLogoInterval);
+		// Same idle cycle speed as the classic header logo
+		w._barLogoInterval = window.setInterval(() => {
+			i = (i + 1) % frames.length;
+			img.src = frames[i];
+		}, 420);
+	}
+	setupBarLogo();
+	document.addEventListener("astro:page-load", setupBarLogo);
+</script>
 
 <style>
 	.bar-navigation {
@@ -87,7 +114,17 @@ const links = [
 	.bar-screw--bl { bottom: 5px; left: 5px; }
 	.bar-screw--br { bottom: 5px; right: 5px; }
 
-	.bar-nav-name,
+	.bar-nav-logo {
+		display: flex;
+		align-items: center;
+	}
+	.bar-nav-logo img {
+		display: block;
+		width: 28px;
+		height: 28px;
+		object-fit: contain;
+	}
+
 	.bar-nav-link {
 		font-family: "Google Sans", var(--font-sans), sans-serif;
 		font-size: 14px;
@@ -118,7 +155,6 @@ const links = [
 	@media (max-width: 600px) {
 		.bar-nav-inner { padding: 0 18px; }
 		.bar-nav-links { gap: 12px; }
-		.bar-nav-name,
 		.bar-nav-link { font-size: 12.5px; }
 	}
 </style>
