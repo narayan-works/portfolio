@@ -25,14 +25,19 @@ const links = [
 		<span class="bar-screw bar-screw--br" aria-hidden="true"></span>
 
 		<a href="/" class="bar-nav-logo" aria-label="Narayan Ashanahalli — home">
-			<img
-				id="bar-logo-happy"
-				src="/logos/happy 1.png"
-				alt=""
-				width="34"
-				height="34"
-				decoding="async"
-			/>
+			{
+				[1, 2, 3].map((n) => (
+					<img
+						class={`bar-logo-frame ${n === 1 ? "is-on" : ""}`}
+						src={`/logos/happy ${n}.png`}
+						alt=""
+						width="34"
+						height="34"
+						loading="eager"
+						decoding="sync"
+					/>
+				))
+			}
 		</a>
 
 		<nav class="bar-nav-links" aria-label="Primary">
@@ -53,17 +58,21 @@ const links = [
 </header>
 
 <script>
+	// All three frames are in the DOM up front and just toggled, so no frame
+	// ever has to be fetched/decoded mid-animation (that caused a blank frame).
 	function setupBarLogo() {
-		const img = document.getElementById("bar-logo-happy") as HTMLImageElement | null;
-		if (!img) return;
-		const frames = ["/logos/happy 1.png", "/logos/happy 2.png", "/logos/happy 3.png"];
+		const frames = Array.from(
+			document.querySelectorAll<HTMLImageElement>(".bar-logo-frame"),
+		);
+		if (!frames.length) return;
 		let i = 0;
 		const w = window as any;
 		if (w._barLogoInterval) clearInterval(w._barLogoInterval);
 		// Same idle cycle speed as the classic header logo
 		w._barLogoInterval = window.setInterval(() => {
+			frames[i].classList.remove("is-on");
 			i = (i + 1) % frames.length;
-			img.src = frames[i];
+			frames[i].classList.add("is-on");
 		}, 420);
 	}
 	setupBarLogo();
@@ -115,18 +124,26 @@ const links = [
 	.bar-screw--br { bottom: 5px; right: 5px; }
 
 	.bar-nav-logo {
-		display: flex;
-		align-items: center;
+		position: relative;
+		width: 34px;
+		height: 34px;
+		/* Visible ghost sits ~14px from the bar's left edge (28px padding - 21px
+		   + ~7px of empty canvas inside the sprite): about the same gap as
+		   above/below it, and clear of the corner screw. */
+		margin-left: -21px;
 	}
-	.bar-nav-logo img {
-		display: block;
+	.bar-logo-frame {
+		position: absolute;
+		inset: 0;
 		width: 34px;
 		height: 34px;
 		object-fit: contain;
-		/* The sprite's artwork sits ~4% right / ~2% low of its canvas centre;
-		   nudge so the ghost is optically centred in the bar. */
+		opacity: 0;
+		/* Artwork sits ~4% right / ~2% low of its canvas centre; nudge it. */
 		transform: translate(-1.5px, -0.7px);
-		margin-left: -7px; /* cancel the sprite's empty left padding so the ghost sits on the bar's 28px inset, matching the right edge */
+	}
+	.bar-logo-frame.is-on {
+		opacity: 1;
 	}
 
 	.bar-nav-link {
