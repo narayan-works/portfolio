@@ -2,11 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import Ghost3D, { type Expression } from './Ghost3D';
 
 type Backdrop = 'green' | 'dark' | 'transparent';
-const OVERLAY: Record<Expression, string> = {
-  happy: '/logos/happy%201.png',
-  sad: '/logos/sad%201.png',
-  dead: '/logos/dead%201.png',
-};
 const GREEN = '#38bb39'; // sampled from /logos/happy.png
 
 const mono = "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
@@ -35,14 +30,14 @@ export default function GhostAvatarPage() {
   const [expression, setExpression] = useState<Expression>((['happy', 'sad', 'dead'].includes(params.get('e') || '') ? params.get('e') : 'happy') as Expression);
   const [backdrop, setBackdrop] = useState<Backdrop>((['green', 'dark', 'transparent'].includes(params.get('bg') || '') ? params.get('bg') : 'green') as Backdrop);
   const [motion, setMotion] = useState(params.get('motion') !== '0');
-  const [overlay, setOverlay] = useState(params.get('overlay') === '1');
   const [resetKey, setResetKey] = useState(0);
-  const [size, setSize] = useState(435);
+  const fixedSize = Number(params.get('size')) || 0; // ?size=435 pins the stage to the PNG's native size for pixel comparison
+  const [size, setSize] = useState(fixedSize || 435);
   const pointer = useRef({ x: 0, y: 0 });
   const stage = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const fit = () => setSize(Math.round(Math.max(240, Math.min(window.innerWidth - 32, window.innerHeight - 170, 760))));
+    const fit = () => fixedSize || setSize(Math.round(Math.max(240, Math.min(window.innerWidth - 32, window.innerHeight - 170, 760))));
     fit();
     window.addEventListener('resize', fit);
     const move = (ev: PointerEvent) => {
@@ -85,13 +80,9 @@ export default function GhostAvatarPage() {
               : '#0a0a0a',
         }}
       >
-        {/* soft offset drop shadow, measured from the logo PNG (≈ +14px,+11px, ~9px sigma at 435px) */}
-        <div style={{ position: 'absolute', inset: 0, filter: `drop-shadow(${14 * k}px ${11 * k}px ${18 * k}px rgba(0,0,0,0.72))`, cursor: 'grab' }}>
+                <div style={{ position: 'absolute', inset: 0, cursor: 'grab' }}>
           <Ghost3D expression={expression} motion={motion} resetKey={resetKey} pointer={pointer} />
         </div>
-        {overlay && (
-          <img src={OVERLAY[expression]} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.5, pointerEvents: 'none', mixBlendMode: 'difference' }} />
-        )}
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', maxWidth: 760 }}>
@@ -108,11 +99,10 @@ export default function GhostAvatarPage() {
         ))}
         <span style={{ width: 12 }} />
         <Btn active={motion} onClick={() => setMotion((m) => !m)}>motion {motion ? 'on' : 'off'}</Btn>
-        <Btn active={overlay} onClick={() => setOverlay((o) => !o)}>diff vs PNG</Btn>
         <Btn onClick={() => setResetKey((n) => n + 1)}>reset view</Btn>
       </div>
       <div style={{ font: `400 11px ${mono}`, color: '#7d7f78', textAlign: 'center' }}>
-        /avatar · debug · drag = orbit, scroll = zoom, move cursor = ghost looks at you · keys 1/2/3 = happy/sad/dead · "diff vs PNG" overlays the original logo (black = identical)
+        /avatar · debug · drag = orbit, scroll = zoom, move cursor = ghost looks at you · keys 1/2/3 = happy/sad/dead 
       </div>
     </div>
   );

@@ -90,13 +90,13 @@ const links = [
 		width: var(--header-width);
 		z-index: 20000;
 		--bar-bg: #e4e2de;
-		--bar-screw: #a9a7a2;
+		--bar-screw: var(--accent-secondary, #42bd49);
 	}
 
 	:global([data-theme="dark"]) .bar-navigation,
 	:global(:root:not([data-theme="light"])) .bar-navigation {
 		--bar-bg: var(--bg-surface);
-		--bar-screw: rgba(218, 221, 208, 0.35);
+		--bar-screw: var(--accent-secondary, #42bd49);
 	}
 
 	.bar-nav-inner {
