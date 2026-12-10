@@ -29,8 +29,8 @@ const links = [
 				id="bar-logo-happy"
 				src="/logos/happy 1.png"
 				alt=""
-				width="28"
-				height="28"
+				width="34"
+				height="34"
 				decoding="async"
 			/>
 		</a>
@@ -120,9 +120,13 @@ const links = [
 	}
 	.bar-nav-logo img {
 		display: block;
-		width: 28px;
-		height: 28px;
+		width: 34px;
+		height: 34px;
 		object-fit: contain;
+		/* The sprite's artwork sits ~4% right / ~2% low of its canvas centre;
+		   nudge so the ghost is optically centred in the bar. */
+		transform: translate(-1.5px, -0.7px);
+		margin-left: -7px; /* cancel the sprite's empty left padding so the ghost sits on the bar's 28px inset, matching the right edge */
 	}
 
 	.bar-nav-link {
