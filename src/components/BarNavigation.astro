@@ -106,11 +106,21 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		const nav = document.getElementById("bar-navigation");
 		const slot = nav?.querySelector<HTMLElement>(".bar-slot--r");
 		if (!nav || !slot) return;
-		const set = () => nav.style.setProperty("--links-w", `${slot.offsetWidth}px`);
+		const set = () => {
+			// Natural pill width = links + gaps + side padding (independent of
+			// the pill's current, possibly stretched, width).
+			const cs = getComputedStyle(slot);
+			const gap = parseFloat(cs.columnGap) || 0;
+			const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+			const links = Array.from(slot.querySelectorAll<HTMLElement>(".bar-nav-link"));
+			const w = links.reduce((a, l) => a + l.offsetWidth, 0) + gap * Math.max(links.length - 1, 0) + pad;
+			nav.style.setProperty("--links-natural", `${Math.ceil(w)}px`);
+		};
 		set();
 		ro?.disconnect();
 		ro = new ResizeObserver(set);
 		ro.observe(slot);
+		slot.querySelectorAll(".bar-nav-link").forEach((l) => ro!.observe(l));
 	}
 
 	// All three logo frames are in the DOM up front and just toggled, so no
@@ -167,7 +177,7 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		z-index: 20000;
 		--bar-bg: #e4e2de;
 		--bar-screw: #a9a7a2;
-		--links-w: 226px;
+		--links-w: var(--links-natural, 226px);
 		--ease: cubic-bezier(0.65, 0, 0.2, 1);
 		transition: width 0.65s var(--ease);
 	}
@@ -180,7 +190,15 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 
 	/* Split: bar spans the page (16px each side); neck pinches off */
 	.bar-navigation[data-split="true"] {
-		width: calc(100% - 32px);
+		width: calc(100% - 40px);
+	}
+
+	/* Desktop case study: the links pill stretches to exactly the sidebar's
+	   content box (320px sidebar - 1px border - 2 x 20px padding). */
+	@media (min-width: 1025px) {
+		.bar-navigation[data-split="true"] {
+			--links-w: 279px;
+		}
 	}
 
 	.bar-goo-defs {
@@ -212,10 +230,18 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 	.bg-l {
 		flex: 0 0 46px;
 		border-radius: 6px 0 0 6px;
+		transition:
+			height 0.5s var(--ease),
+			border-radius 0.5s var(--ease),
+			opacity 0.4s ease;
 	}
 	.bg-r {
 		flex: 0 0 var(--links-w);
 		border-radius: 0 6px 6px 0;
+		transition:
+			flex-basis 0.65s var(--ease),
+			height 0.5s var(--ease),
+			border-radius 0.5s var(--ease);
 	}
 	.bg-m {
 		flex: 1 1 auto;
@@ -224,6 +250,10 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 	.bar-navigation[data-split="true"] .bg-l,
 	.bar-navigation[data-split="true"] .bg-r {
 		border-radius: 6px;
+	}
+	/* Split: the logo sits free, without its pill */
+	.bar-navigation[data-split="true"] .bg-l {
+		opacity: 0;
 	}
 	.bar-navigation[data-split="true"] .bg-m {
 		height: 0;
@@ -248,10 +278,26 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 	.bar-slot--l {
 		width: 46px;
 		justify-content: center;
+		margin-left: 0;
+		transition: margin-left 0.65s var(--ease);
+	}
+	.bar-slot--l .bar-screw {
+		transition: opacity 0.3s ease;
+	}
+	.bar-navigation[data-split="true"] .bar-slot--l {
+		/* visible ghost ~20px from the page edge, same as the sidebar padding */
+		margin-left: -14px;
+	}
+	.bar-navigation[data-split="true"] .bar-slot--l .bar-screw {
+		opacity: 0;
 	}
 	.bar-slot--r {
+		box-sizing: border-box;
+		width: var(--links-w);
 		padding: 0 20px;
 		gap: 16px;
+		justify-content: space-between;
+		transition: width 0.65s var(--ease);
 	}
 
 	.bar-screw {
@@ -313,7 +359,9 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		.bar-navigation,
 		.bg-l,
 		.bg-m,
-		.bg-r {
+		.bg-r,
+		.bar-slot--r,
+		.bar-slot--l {
 			transition: none;
 		}
 	}
