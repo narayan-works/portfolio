@@ -1,7 +1,7 @@
 ---
 const isHomePage = Astro.url.pathname === "/";
 const isAboutPage = Astro.url.pathname.startsWith("/about");
-const isArchivePage = Astro.url.pathname.startsWith("/archive");
+const isCraftPage = Astro.url.pathname.startsWith("/craft");
 const isWorksPage = Astro.url.pathname.startsWith("/works");
 ---
 
@@ -65,12 +65,12 @@ const isWorksPage = Astro.url.pathname.startsWith("/works");
                 Blog
             </a>
             <a
-                href="/archive"
+                href="/craft"
                 target="_blank"
-                id="nav-archive-link"
-                class={`home-nav-link ${isArchivePage ? "active-scroll" : ""}`}
+                id="nav-craft-link"
+                class={`home-nav-link ${isCraftPage ? "active-scroll" : ""}`}
             >
-                Archive
+                Craft
             </a>
         </div>
     </div>
@@ -79,8 +79,8 @@ const isWorksPage = Astro.url.pathname.startsWith("/works");
 <script>
     function setupScrollSpy() {
         // Home/Works highlighting is homepage-only scroll spying. About and
-        // Archive are static per-page links, highlighted server-side
-        // based on the current route (see isAboutPage/isArchivePage).
+        // Craft is a static per-page link, highlighted server-side
+        // based on the current route (see isAboutPage/isCraftPage).
         const homeLink = document.getElementById("nav-home-link");
         const worksLink = document.getElementById("nav-works-link");
         const worksSection = document.getElementById("works");
@@ -237,7 +237,7 @@ const isWorksPage = Astro.url.pathname.startsWith("/works");
     }
 
     /* Hidden on Home (floating bio ghost takes over) and on Works/project
-       pages. Still shown on About and Archive. */
+       pages. Still shown on About and Craft. */
     .home-nav-logo--hidden {
         visibility: hidden;
     }

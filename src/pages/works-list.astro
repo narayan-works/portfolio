@@ -2,7 +2,7 @@
 // PROTOTYPE: alternate editorial-list variant of the homepage works grid.
 // Lives at /works-list, standalone from index.astro — not wired into it yet.
 import Layout from "../layouts/Layout.astro";
-import HomeNavigation from "../components/HomeNavigation.astro";
+import SiteNav from "../components/SiteNav.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import Footer from "../components/Footer.astro";
 import WorksFilter from "../components/WorksFilter.astro";
@@ -19,7 +19,7 @@ import sanctuaryHero from "../assets/projects/santuary/hero-santuary.png";
 import tirupatiHero from "../assets/projects/tirupati/hero-tirupati.gif";
 import pointoHero from "../assets/projects/pointo/cover.gif";
 import serendipityHero from "../assets/projects/serendipity/hero-serendipidity.png";
-import musibuddyHero from "../assets/projects/musibuddy/hero-musibuddy.gif";
+import musibuddyHero from "../assets/projects/craft/hero-musibuddy.gif";
 import lab4cHero from "../assets/projects/lab4c/hero.jpeg";
 import clickyHero from "../assets/projects/clicky/clicky.gif";
 
@@ -74,7 +74,7 @@ const allProjects = (await getCollection("projects"))
 	description="Prototype: an alternate list-style layout for the works section."
 	fullWidth={true}
 >
-	<HomeNavigation />
+	<SiteNav />
 
 	<div class="works-list-layout">
 		<section class="hero-bio">

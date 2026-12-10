@@ -2,6 +2,7 @@
 import SpeedInsights from "@vercel/speed-insights/astro";
 import "../styles/global.css";
 import CustomCursor from "../components/CustomCursor.astro";
+import AgentationDev from "../components/AgentationDev";
 import { ViewTransitions } from "astro:transitions";
 
 interface Props {
@@ -177,6 +178,7 @@ const canonicalImageURL = new URL(image, Astro.site || "https://narayan.works")
 	</head>
 	<body>
 		<CustomCursor />
+		{import.meta.env.DEV && <AgentationDev client:only="react" />}
 		<div class={`universal-layout ${fullWidth ? "full-width" : ""}`}>
 			<!-- Sidebar Slot (Universal Left) -->
 			<aside class="layout-sidebar">
@@ -361,7 +363,7 @@ const canonicalImageURL = new URL(image, Astro.site || "https://narayan.works")
 	}
 
 	[data-theme="light"] .layout-sidebar {
-		background: #e5e6df; /* Light mode: dark beige */
+		background: #F5F3EF; /* Light mode: dark beige */
 	}
 
 	.layout-content {

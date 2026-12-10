@@ -93,10 +93,10 @@
 
 /* Theme: Light */
 [data-theme="light"] {
-  --bg-primary: #e8eae2;
-  --bg-surface: #E6E8E0;
+  --bg-primary: #FCFBF7;
+  --bg-surface: #F5F3EF;
   /* Slightly lighter/cleaner surface */
-  --bg-surface-hover: #F0F2EA;
+  --bg-surface-hover: #FAF9F5;
 
   --text-primary: #282828;
   --text-secondary: #525252;
@@ -105,7 +105,7 @@
   --border-subtle: rgba(40, 40, 40, 0.08);
   --border-focus: rgba(40, 40, 40, 0.2);
 
-  --bg-glass: rgba(218, 221, 208, 0.85);
+  --bg-glass: rgba(252, 251, 247, 0.85);
   --text-highlight: #000000;
   --pure-bg-inverse: #000000;
 }

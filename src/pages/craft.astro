@@ -1,0 +1,434 @@
+---
+import Layout from "../layouts/Layout.astro";
+import SiteNav from "../components/SiteNav.astro";
+import ThemeToggle from "../components/ThemeToggle.astro";
+import Footer from "../components/Footer.astro";
+import GhostRunner from "../components/GhostRunner.astro";
+import { Image } from "astro:assets";
+
+// Projects previously listed here (when this page was "Archive") are offline:
+// their MDX files and /works/<slug> pages are untouched, they are just not
+// listed. Slugs: musibuddy, notionify, working-living-innovating, skywalk-sanctuary.
+
+// Every image dropped into src/assets/projects/craft/ shows up automatically.
+const files = import.meta.glob<ImageMetadata>(
+	"../assets/projects/craft/*.{png,jpg,jpeg,gif}",
+	{ eager: true, import: "default" },
+);
+
+// Optional per-file overrides, keyed by filename (without folder).
+// Anything not listed falls back to a title derived from the filename.
+type Meta = { title?: string; description?: string; tags?: string[]; date?: string };
+const meta: Record<string, Meta> = {
+	// "cursor.gif": { title: "Cursor", description: "…", tags: ["Interaction"], date: "Dec 2026" },
+};
+
+const titleFromFile = (name: string) =>
+	name
+		.replace(/\.[^.]+$/, "")
+		.replace(/\.[^.]+$/, "") // icon.jpg.png
+		.replace(/-[A-Za-z0-9_-]{8}$/, "") // vite hash suffixes
+		.replace(/-\d+w$/, "")
+		.replace(/[_-]+/g, " ")
+		.trim();
+
+// Tag colors (solid, same in light/dark). Unknown tags fall back to neutral.
+const tagColors: Record<string, string> = {
+	AI: "#42A05A",
+	Brand: "#F97F1A",
+	Design: "#F1EA92",
+	Dev: "#5B9BD9",
+	Interaction: "#C3BBBA",
+	Motion: "#9ECBC0",
+	"Visual Design": "#F0CD5B",
+	Illustrations: "#C9A7DD",
+};
+// The filter panel always shows these, in this order.
+const allTags = Object.keys(tagColors);
+const tagColor = (t: string) => tagColors[t] ?? "#D9D6CF";
+
+const items = Object.entries(files)
+	.map(([path, image]) => {
+		const file = path.split("/").pop() as string;
+		const ext = (file.split(".").pop() || "").toLowerCase();
+		const m = meta[file] ?? {};
+		return {
+			file,
+			image,
+			isGif: ext === "gif",
+			title: m.title ?? titleFromFile(file),
+			description: m.description ?? "",
+			tags: m.tags ?? (ext === "gif" ? ["Motion"] : []),
+			date: m.date ?? "",
+		};
+	})
+	.sort((a, b) => a.file.localeCompare(b.file, undefined, { numeric: true }));
+
+---
+
+<Layout
+	title="Craft | Narayan Ashanahalli"
+	description="Side quests, visual studies, and early prototypes that give me space to keep shaping how I think about people, systems, and context."
+	fullWidth={true}
+>
+	<SiteNav />
+
+	<div class="craft-layout">
+		<header class="craft-header">
+			<h1 class="craft-title">Craft</h1>
+			<p class="craft-intro">
+				Side quests, visual studies, and early prototypes that give me
+				space to keep shaping how I think about people, systems, and
+				context.
+			</p>
+		</header>
+
+		<div class="craft-filter">
+			<button
+				type="button"
+				class="craft-filter-toggle"
+				id="craft-filter-toggle"
+				aria-expanded="false"
+				aria-controls="craft-filter-panel"
+			>
+				Filter <span id="craft-filter-count" class="craft-filter-count"></span>
+			</button>
+			<div class="craft-filter-panel" id="craft-filter-panel" hidden>
+				{
+					allTags.map((t) => (
+						<button
+							type="button"
+							class="craft-filter-chip"
+							data-tag={t}
+							aria-pressed="false"
+							style={`--chip: ${tagColor(t)};`}
+						>
+							{t}
+						</button>
+					))
+				}
+			</div>
+		</div>
+
+		<div class="craft-masonry">
+			{
+				items.map((item) => (
+					<article class="craft-card" data-tags={item.tags.join("|")}>
+						<div class="craft-media">
+							<Image
+								src={item.image}
+								alt={item.title}
+								width={Math.min(item.image.width, 900)}
+								quality={80}
+								loading="lazy"
+								decoding="async"
+							/>
+						</div>
+						<div class="craft-body">
+							<h2 class="craft-card-title">{item.title}</h2>
+							{item.description && (
+								<p class="craft-card-desc">{item.description}</p>
+							)}
+							<div class="craft-meta">
+								{item.tags.map((t) => (
+									<span class="craft-tag" style={`background: ${tagColor(t)};`}>{t}</span>
+								))}
+								{item.date && <span class="craft-date">{item.date}</span>}
+							</div>
+						</div>
+					</article>
+				))
+			}
+		</div>
+
+		<Footer />
+		<div class="game-bottom-wrapper">
+			<GhostRunner />
+		</div>
+	</div>
+
+	<div class="toggle-floater">
+		<div class="sidebar-controls">
+			<ThemeToggle />
+		</div>
+	</div>
+</Layout>
+
+<script>
+	function initCraftFilter() {
+		const toggle = document.getElementById("craft-filter-toggle");
+		const panel = document.getElementById("craft-filter-panel");
+		const count = document.getElementById("craft-filter-count");
+		if (!toggle || !panel || !count) return;
+		const chips = Array.from(
+			panel.querySelectorAll<HTMLButtonElement>(".craft-filter-chip"),
+		);
+		const cards = Array.from(
+			document.querySelectorAll<HTMLElement>(".craft-card"),
+		);
+		const active = new Set<string>();
+
+		const apply = () => {
+			cards.forEach((card) => {
+				const tags = (card.dataset.tags || "").split("|");
+				card.hidden =
+					active.size > 0 && !tags.some((t) => active.has(t));
+			});
+			chips.forEach((chip) => {
+				const on = active.has(chip.dataset.tag || "");
+				chip.setAttribute("aria-pressed", String(on));
+			});
+			panel.classList.toggle("has-active", active.size > 0);
+			count.textContent = active.size ? `(${active.size})` : "";
+		};
+
+		toggle.addEventListener("click", () => {
+			const open = panel.hasAttribute("hidden");
+			panel.toggleAttribute("hidden", !open);
+			toggle.setAttribute("aria-expanded", String(open));
+		});
+
+		chips.forEach((chip) =>
+			chip.addEventListener("click", () => {
+				const tag = chip.dataset.tag || "";
+				active.has(tag) ? active.delete(tag) : active.add(tag);
+				apply();
+			}),
+		);
+	}
+	document.addEventListener("astro:page-load", initCraftFilter);
+</script>
+
+<style>
+	.craft-layout {
+		width: 100%;
+		box-sizing: border-box;
+		padding: 140px 48px 0;
+		background: var(--bg-primary);
+		min-height: 100vh;
+	}
+
+	.toggle-floater {
+		position: fixed !important;
+		bottom: 20px !important;
+		right: 20px !important;
+		z-index: 9999 !important;
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	.sidebar-controls {
+		display: flex;
+		gap: 1rem;
+		align-items: center;
+	}
+
+	.craft-header {
+		max-width: 860px;
+		margin-bottom: 40px;
+	}
+
+	.craft-title {
+		font-family: "Google Sans", sans-serif;
+		font-size: 48px;
+		font-weight: 450;
+		line-height: 1.05;
+		color: var(--text-primary);
+		margin: 0 0 24px 0;
+	}
+
+	.craft-intro {
+		font-family: "Google Sans", var(--font-sans), sans-serif;
+		font-size: 14px;
+		font-weight: 300;
+		line-height: 1.3;
+		color: var(--text-secondary);
+		letter-spacing: -0.02em;
+		max-width: 520px;
+		margin: 0;
+	}
+
+	.craft-filter {
+		margin-bottom: 20px;
+	}
+
+	.craft-filter-toggle {
+		font-family: "Google Sans", var(--font-sans), sans-serif;
+		font-size: 13px;
+		color: var(--text-primary);
+		background: var(--border-subtle);
+		border: none;
+		border-radius: 6px;
+		padding: 7px 12px;
+		cursor: pointer;
+		transition: background-color 0.2s ease;
+	}
+
+	.craft-filter-toggle:hover,
+	.craft-filter-toggle[aria-expanded="true"] {
+		background: var(--border-focus);
+	}
+
+	.craft-filter-count {
+		color: var(--text-secondary);
+	}
+
+	.craft-filter-panel {
+		display: grid;
+		grid-template-columns: repeat(6, 1fr);
+		gap: 16px;
+		margin-top: 20px;
+	}
+
+	.craft-filter-panel[hidden] {
+		display: none;
+	}
+
+	.craft-filter-chip {
+		font-family: var(--font-mono);
+		font-size: 11px;
+		color: #1a1a1a;
+		background: var(--chip);
+		border: none;
+		border-radius: 0;
+		height: 40px;
+		cursor: pointer;
+		transition: opacity 0.2s ease, box-shadow 0.2s ease;
+	}
+
+	.craft-filter-panel.has-active .craft-filter-chip[aria-pressed="false"] {
+		opacity: 0.4;
+	}
+
+	.craft-filter-chip[aria-pressed="true"] {
+		background: #000000;
+		color: #ffffff;
+	}
+
+	.craft-card[hidden] {
+		display: none;
+	}
+
+	/* Masonry: CSS columns keep each image at its natural aspect ratio */
+	.craft-masonry {
+		column-count: 3;
+		column-gap: 12px;
+		margin-bottom: 96px;
+	}
+
+	.craft-card {
+		break-inside: avoid;
+		margin: 0 0 12px;
+		padding: 6px;
+		background: var(--bg-surface);
+		border: 1px solid var(--border-subtle);
+		border-radius: 14px 14px 0 0;
+		box-shadow:
+			0 1px 2px rgba(0, 0, 0, 0.04),
+			0 6px 20px rgba(0, 0, 0, 0.06);
+		transition:
+			border-color 0.2s ease,
+			background-color 0.2s ease,
+			box-shadow 0.25s ease;
+	}
+
+	:global([data-theme="light"]) .craft-card,
+	:global([data-theme="light"]) .craft-media {
+		background: color-mix(in srgb, var(--bg-primary) 12%, #ffffff);
+	}
+
+	.craft-card:hover {
+		border-color: var(--border-focus);
+		box-shadow:
+			0 2px 4px rgba(0, 0, 0, 0.05),
+			0 10px 28px rgba(0, 0, 0, 0.09);
+	}
+
+	.craft-media {
+		border-radius: 9px;
+		overflow: hidden;
+		background: var(--bg-primary);
+		line-height: 0;
+	}
+
+	.craft-media :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+
+	.craft-body {
+		padding: 10px 6px 6px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	.craft-card-title {
+		margin: 0;
+		font-family: "Google Sans", var(--font-sans), sans-serif;
+		font-size: 15px;
+		font-weight: 400;
+		color: var(--text-primary);
+		text-transform: capitalize;
+	}
+
+	.craft-card-desc {
+		margin: 0;
+		font-family: "Google Sans", var(--font-sans), sans-serif;
+		font-size: 13px;
+		font-weight: 300;
+		line-height: 1.4;
+		color: var(--text-secondary);
+	}
+
+	.craft-meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.craft-tag {
+		font-family: var(--font-mono);
+		font-size: 11px;
+		padding: 3px 8px;
+		border-radius: 0;
+		color: #1a1a1a;
+	}
+
+	.craft-date {
+		font-family: var(--font-sans);
+		font-size: 11px;
+		color: var(--text-secondary);
+	}
+
+	.game-bottom-wrapper {
+		width: 100%;
+	}
+
+	@media (max-width: 1100px) {
+		.craft-masonry {
+			column-count: 2;
+		}
+		.craft-filter-panel {
+			grid-template-columns: repeat(3, 1fr);
+		}
+	}
+
+	@media (max-width: 700px) {
+		.craft-layout {
+			padding: 110px 20px 0;
+		}
+		.craft-masonry {
+			column-count: 1;
+		}
+		.craft-filter-panel {
+			grid-template-columns: repeat(2, 1fr);
+			gap: 10px;
+		}
+		.craft-title {
+			font-size: 36px;
+		}
+	}
+</style>

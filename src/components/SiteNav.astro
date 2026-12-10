@@ -1,0 +1,35 @@
+---
+// Header switcher (experiment). Both headers are rendered; CSS shows one.
+//   Default: the new bar header.
+//   Classic: add ?nav=classic to any URL (remembered in localStorage),
+//            and ?nav=bar to switch back.
+// Case-study pages (ProjectLayout) still use HomeNavigation directly.
+import HomeNavigation from "./HomeNavigation.astro";
+import BarNavigation from "./BarNavigation.astro";
+---
+
+<HomeNavigation />
+<BarNavigation />
+
+<script is:inline>
+	(function () {
+		function applyNavVariant() {
+			var q = new URLSearchParams(location.search).get("nav");
+			if (q === "classic" || q === "bar") localStorage.setItem("navVariant", q);
+			var v = localStorage.getItem("navVariant");
+			if (v === "classic") document.documentElement.setAttribute("data-nav", "classic");
+			else document.documentElement.removeAttribute("data-nav");
+		}
+		applyNavVariant();
+		document.addEventListener("astro:after-swap", applyNavVariant);
+	})();
+</script>
+
+<style is:global>
+	html:not([data-nav="classic"]) .home-navigation {
+		display: none !important;
+	}
+	html[data-nav="classic"] .bar-navigation {
+		display: none !important;
+	}
+</style>

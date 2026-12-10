@@ -76,7 +76,7 @@
     }
 
     [data-theme="light"] {
-      --bg-primary: #e8eae2;
+      --bg-primary: #FCFBF7;
       --bg-surface: #ffffff;
       --bg-surface-hover: #f2f4ec;
       --text-primary: #282828;
@@ -1183,7 +1183,7 @@
       <ul class="sidebar-menu">
         <li><a href="#index-astro">index.astro</a></li>
         <li><a href="#slug-astro">works/[...slug].astro</a></li>
-        <li><a href="#elsewhere-astro">archive.astro</a></li>
+        <li><a href="#elsewhere-astro">craft.astro</a></li>
         <li><a href="#font-astro">font.astro</a></li>
         <li><a href="#404-astro">404.astro</a></li>
       </ul>
@@ -1322,7 +1322,7 @@
           &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── ProjectLayout.astro <span class="tree-dim"># Case-study shell: sidebar meta panel + article content</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;├── <span class="tree-folder">pages/</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── index.astro <span class="tree-dim"># Homepage — hero/bio + curated works grid (2348 lines)</span><br />
-          &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── archive.astro <span class="tree-dim"># 3-project secondary index</span><br />
+          &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── craft.astro <span class="tree-dim"># formerly archive.astro; projects offline, /archive redirects here</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── font.astro <span class="tree-dim"># Internal typography playground/exporter</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── 404.astro <span class="tree-dim"># Standalone error page (does not use Layout.astro)</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="tree-folder">works/</span><br />
@@ -1684,7 +1684,7 @@ document.addEventListener("astro:after-swap", () => {
         <h4>Client scripts</h4>
         <p>The theme-detection bootstrap (<code>is:inline</code>, quoted in full under <a href="#theme">Theme System</a>) and the Lenis initialization (quoted under <a href="#lenis">Lenis Smooth Scroll</a>) both live here.</p>
         <h4>CSS</h4>
-        <p><code>.universal-layout</code> is <code>display: grid; grid-template-columns: 320px minmax(0, 1fr);</code>, collapsing to <code>display: block</code> at <code>≤1024px</code> (sidebar becomes non-sticky, full width). <code>.layout-sidebar</code> hardcodes <code>#000000</code> background in dark mode / <code>#e5e6df</code> in light — not tokenized. Sets a global desktop-only <code>cursor: none</code> rule to make room for <code>CustomCursor</code>.</p>
+        <p><code>.universal-layout</code> is <code>display: grid; grid-template-columns: 320px minmax(0, 1fr);</code>, collapsing to <code>display: block</code> at <code>≤1024px</code> (sidebar becomes non-sticky, full width). <code>.layout-sidebar</code> hardcodes <code>#000000</code> background in dark mode / <code>#F5F3EF</code> in light — not tokenized. Sets a global desktop-only <code>cursor: none</code> rule to make room for <code>CustomCursor</code>.</p>
       </section>
 
       <section id="projectlayout-astro">
@@ -1782,7 +1782,8 @@ import { Image } from "astro:assets";
       </section>
 
       <section id="elsewhere-astro">
-        <h2>archive.astro <span class="badge badge-live">Secondary Index</span></h2>
+        <h2>craft.astro <span class="badge badge-live">Craft (formerly Archive)</span></h2>
+        <p><strong>Update:</strong> this page was renamed from <code>archive.astro</code> (<code>/archive</code> now redirects to <code>/craft</code> via <code>astro.config.mjs</code>). Its former projects (<code>musibuddy</code>, <code>notionify</code>, <code>working-living-innovating</code>, <code>skywalk-sanctuary</code>) are kept in an <code>offlineSlugs</code> array and not listed; <code>craftSlugs</code> is empty, and the page is now a masonry gallery (CSS columns, 3/2/1 cols) auto-built via <code>import.meta.glob</code> from every image in <code>src/assets/projects/craft/</code>; optional per-file title/description/tags/date go in the <code>meta</code> map at the top of <code>craft.astro</code>. MDX files and <code>/works/&lt;slug&gt;</code> pages are untouched. Hero GIFs for musibuddy/notionify now live in <code>src/assets/projects/craft/</code>. The code sample below is the pre-rename logic.</p>
         <p><strong>286 lines.</strong> A full-width, 3-column bento grid showcasing exactly three "side quest" projects, styled with solid category-colored card backgrounds rather than the homepage's gradient-on-hover treatment.</p>
         <h4>Data logic</h4>
         <pre><code>const elsewhereSlugs = ["musibuddy", "working-living-innovating", "skywalk-sanctuary"];
@@ -1827,9 +1828,10 @@ const imageScales = { musibuddy: 1.45 }; // "MusiBuddy needs to be scaled up"</c
          ═══════════════════════════════════════════════════════════ -->
     <div class="tab-content" id="tab-comps">
 
+      <div class="callout"><div class="callout-body"><strong>Header experiment:</strong> <code>SiteNav.astro</code> renders both <code>HomeNavigation.astro</code> (classic) and the new <code>BarNavigation.astro</code> (floating rounded bar with corner screws), and CSS shows one. Default is the bar; add <code>?nav=classic</code> to any URL (stored in localStorage) to see the old header, <code>?nav=bar</code> to switch back. Used by index, about, craft, experiments and works-list; case-study pages (<code>ProjectLayout.astro</code>) still use <code>HomeNavigation</code> directly.</div></div>
       <h2 id="c-homenav" style="margin-top:0;">HomeNavigation.astro <span class="badge badge-live">index.astro, archive.astro</span></h2>
       <div class="file-card">
-        <p>The real, live fixed top nav — logo + Home/About/Works scroll-spy links + external "Archive" link. (A differently-named, unrelated <code>Navigation.astro</code> used to exist as an orphaned/unused component — it's since been removed.)</p>
+        <p>The real, live fixed top nav — logo + Home/About/Works scroll-spy links + external "Craft" link (<code>/craft</code>). (A differently-named, unrelated <code>Navigation.astro</code> used to exist as an orphaned/unused component — it's since been removed.)</p>
         <h4>Imports</h4><p><code>{ Image }</code> from <code>astro:assets</code>, <code>happyLogo</code> asset.</p>
         <h4>Scroll-spy logic</h4>
         <pre><code>function updateHomeActiveState() {
@@ -1843,7 +1845,7 @@ const imageScales = { musibuddy: 1.45 }; // "MusiBuddy needs to be scaled up"</c
     if (window.scrollY &lt; worksTop) { homeLink?.classList.add("active-scroll"); return; }
     worksLink?.classList.add("active-scroll");
 }</code></pre>
-        <p>Only two real scroll-position thresholds exist (Home vs. Works); About and Archive are highlighted server-side from the current route (<code>isAboutPage</code> / <code>isArchivePage</code>), not via scroll position.</p>
+        <p>Only two real scroll-position thresholds exist (Home vs. Works); About and Craft are highlighted server-side from the current route (<code>isAboutPage</code> / <code>isArchivePage</code>), not via scroll position.</p>
         <h4>Logo visibility (<code>home-nav-logo--hidden</code>)</h4>
         <p>The logo link now computes a fourth route flag, <code>isWorksPage = Astro.url.pathname.startsWith("/works")</code>, alongside the existing <code>isHomePage</code>. When either is true, the anchor gets a <code>home-nav-logo--hidden</code> class (<code>visibility: hidden</code> — the layout slot is preserved, not <code>display:none</code>, so nothing reflows). The logo still renders normally on <strong>About</strong> and <strong>Archive</strong>. On the homepage specifically, the hidden slot's on-screen position is measured at runtime (via <code>#nav-logo-happy</code>'s <code>getBoundingClientRect()</code>) and used as the spawn point for the floating bio ghost mascot described under <a href="#index-astro">index.astro</a> — the ghost visually "steps out of" the nav logo's spot, holds for 2s, then wanders off. The frame-cycling walk animation (<code>happy 1/2/3.png</code> swapped every 420ms via <code>setupLogoAnimation()</code>) keeps running underneath even while hidden, since it's driven by a separate <code>setInterval</code> unrelated to visibility.</p>
         <h4>Gotchas</h4>
@@ -2156,7 +2158,7 @@ try {
             <div class="color-info"><div class="color-name">Primary BG (Dark)</div><div class="color-token">--bg-primary</div><div class="color-usage">Page background, dark mode default.</div></div>
           </div>
           <div class="color-card">
-            <div class="color-swatch" style="background:#e8eae2; border-bottom: 1px solid var(--border-subtle)"><span class="color-swatch-hex">#e8eae2</span></div>
+            <div class="color-swatch" style="background:#FCFBF7; border-bottom: 1px solid var(--border-subtle)"><span class="color-swatch-hex">#FCFBF7</span></div>
             <div class="color-info"><div class="color-name">Primary BG (Light)</div><div class="color-token">--bg-primary</div><div class="color-usage">Page background, light mode.</div></div>
           </div>
           <div class="color-card">

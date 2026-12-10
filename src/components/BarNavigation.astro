@@ -1,0 +1,125 @@
+---
+// Experimental "bar" header: a floating rounded bar with a corner-screw detail,
+// name on the left and text links on the right. Rendered alongside the classic
+// HomeNavigation by SiteNav.astro; CSS there decides which one is visible.
+const path = Astro.url.pathname;
+const isHome = path === "/";
+const links = [
+	{ label: "Work", href: isHome ? "#works" : "/#works", active: path.startsWith("/works") },
+	{ label: "About", href: "/about", active: path.startsWith("/about") },
+	{ label: "Craft", href: "/craft", active: path.startsWith("/craft") },
+	{
+		label: "Blog",
+		href: "https://narayanthinks.notion.site/Thoughts-31b1da77c6ce80de92bafba08717bc69",
+		external: true,
+	},
+	{ label: "Contact", href: "mailto:hello@narayan.works" },
+];
+---
+
+<header class="bar-navigation">
+	<div class="bar-nav-inner">
+		<span class="bar-screw bar-screw--tl" aria-hidden="true"></span>
+		<span class="bar-screw bar-screw--tr" aria-hidden="true"></span>
+		<span class="bar-screw bar-screw--bl" aria-hidden="true"></span>
+		<span class="bar-screw bar-screw--br" aria-hidden="true"></span>
+
+		<a href="/" class="bar-nav-name">Narayan Ashanahalli</a>
+
+		<nav class="bar-nav-links" aria-label="Primary">
+			{
+				links.map((l) => (
+					<a
+						href={l.href}
+						class={`bar-nav-link ${l.active ? "is-active" : ""}`}
+						target={l.external ? "_blank" : undefined}
+						rel={l.external ? "noopener noreferrer" : undefined}
+					>
+						{l.label}
+					</a>
+				))
+			}
+		</nav>
+	</div>
+</header>
+
+<style>
+	.bar-navigation {
+		position: fixed;
+		top: 16px;
+		/* Middle-column width: matches the centre column of the 3-col Craft grid
+		   (48px page padding, 12px gaps), centred on the page. */
+		left: 50%;
+		transform: translateX(-50%);
+		width: clamp(460px, calc((100vw - 120px) / 3), 680px);
+		z-index: 20000;
+		--bar-bg: #e4e2de;
+		--bar-screw: #a9a7a2;
+	}
+
+	:global([data-theme="dark"]) .bar-navigation,
+	:global(:root:not([data-theme="light"])) .bar-navigation {
+		--bar-bg: var(--bg-surface);
+		--bar-screw: rgba(218, 221, 208, 0.35);
+	}
+
+	.bar-nav-inner {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		height: 41px;
+		padding: 0 28px;
+		background: var(--bar-bg);
+		border-radius: 6px;
+		box-sizing: border-box;
+	}
+
+	.bar-screw {
+		position: absolute;
+		width: 4px;
+		height: 4px;
+		border-radius: 50%;
+		background: var(--bar-screw);
+	}
+	.bar-screw--tl { top: 5px; left: 5px; }
+	.bar-screw--tr { top: 5px; right: 5px; }
+	.bar-screw--bl { bottom: 5px; left: 5px; }
+	.bar-screw--br { bottom: 5px; right: 5px; }
+
+	.bar-nav-name,
+	.bar-nav-link {
+		font-family: "Google Sans", var(--font-sans), sans-serif;
+		font-size: 14px;
+		color: var(--text-primary);
+		text-decoration: none;
+		letter-spacing: -0.01em;
+	}
+
+	.bar-nav-links {
+		display: flex;
+		align-items: center;
+		gap: 22px;
+	}
+
+	.bar-nav-link {
+		opacity: 0.85;
+		transition: opacity 0.2s ease;
+	}
+	.bar-nav-link:hover,
+	.bar-nav-link.is-active {
+		opacity: 1;
+	}
+	.bar-nav-link.is-active {
+		text-decoration: underline;
+		text-underline-offset: 4px;
+	}
+
+	@media (max-width: 600px) {
+		.bar-navigation { width: calc(100vw - 32px); }
+		.bar-nav-inner { padding: 0 18px; }
+		.bar-nav-links { gap: 12px; }
+		.bar-nav-name,
+		.bar-nav-link { font-size: 12.5px; }
+	}
+</style>
