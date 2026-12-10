@@ -31,8 +31,8 @@ const links = [
 						class={`bar-logo-frame ${n === 1 ? "is-on" : ""}`}
 						src={`/logos/happy ${n}.png`}
 						alt=""
-						width="34"
-						height="34"
+						width="30"
+						height="30"
 						loading="eager"
 						decoding="sync"
 					/>
@@ -125,18 +125,18 @@ const links = [
 
 	.bar-nav-logo {
 		position: relative;
-		width: 34px;
-		height: 34px;
+		width: 30px;
+		height: 30px;
 		/* Visible ghost sits ~14px from the bar's left edge (28px padding - 21px
 		   + ~7px of empty canvas inside the sprite): about the same gap as
 		   above/below it, and clear of the corner screw. */
-		margin-left: -21px;
+		margin-left: -20px;
 	}
 	.bar-logo-frame {
 		position: absolute;
 		inset: 0;
-		width: 34px;
-		height: 34px;
+		width: 30px;
+		height: 30px;
 		object-fit: contain;
 		opacity: 0;
 		/* Artwork sits ~4% right / ~2% low of its canvas centre; nudge it. */

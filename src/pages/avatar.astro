@@ -1,0 +1,22 @@
+---
+// Standalone debug page: interactive 3D version of the ghost logo.
+// Not linked anywhere; unrelated to the site layout on purpose.
+import GhostAvatarPage from '../components/ghost3d/GhostAvatarPage.tsx';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Ghost 3D · debug</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <style>
+      html, body { margin: 0; background: #0a0a0a; }
+    </style>
+  </head>
+  <body>
+    <GhostAvatarPage client:only="react" />
+  </body>
+</html>
