@@ -51,7 +51,7 @@ const links = [
 		   (48px page padding, 12px gaps), centred on the page. */
 		left: 50%;
 		transform: translateX(-50%);
-		width: clamp(460px, calc((100vw - 120px) / 3), 680px);
+		width: var(--header-width);
 		z-index: 20000;
 		--bar-bg: #e4e2de;
 		--bar-screw: #a9a7a2;
@@ -116,7 +116,6 @@ const links = [
 	}
 
 	@media (max-width: 600px) {
-		.bar-navigation { width: calc(100vw - 32px); }
 		.bar-nav-inner { padding: 0 18px; }
 		.bar-nav-links { gap: 12px; }
 		.bar-nav-name,

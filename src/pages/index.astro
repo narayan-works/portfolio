@@ -219,7 +219,7 @@ const allProjects = (await getCollection("projects"))
 	}
 
 	.works-list-layout {
-		--content-col: 750px;
+		--content-col: var(--header-width, 750px);
 		width: 100%;
 		max-width: 100%;
 		box-sizing: border-box;

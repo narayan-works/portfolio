@@ -1,3 +1,14 @@
+/* Shared width: the bar header and the home page content column use the same
+   value (centre third of the viewport, clamped; full-width minus margins on mobile). */
+:root {
+  --header-width: clamp(460px, calc((100vw - 120px) / 3), 680px);
+}
+@media (max-width: 600px) {
+  :root {
+    --header-width: calc(100vw - 32px);
+  }
+}
+
 :root {
   font-size: 18px;
 
