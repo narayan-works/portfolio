@@ -1,50 +1,81 @@
 ---
-// Experimental "bar" header: a floating rounded bar with a corner-screw detail,
-// name on the left and text links on the right. Rendered alongside the classic
-// HomeNavigation by SiteNav.astro; CSS there decides which one is visible.
+// Experimental "bar" header.
+//  - Persisted across page navigations (transition:persist), so it never
+//    reloads or flashes; link states + split state are synced client-side.
+//  - On case-study pages (/works/<slug>) the single bar splits, amoeba-style,
+//    into a logo pill (left) and a links pill (right). A goo (blur+threshold)
+//    filter on the background layer makes the neck pinch off and re-merge.
+// Rendered alongside the classic HomeNavigation by SiteNav.astro.
 const path = Astro.url.pathname;
-const isHome = path === "/";
+const isCaseStudy = /^\/works\/[^/]+/.test(path);
 const links = [
-	{ label: "Work", href: isHome ? "#works" : "/#works", active: path.startsWith("/works") },
-	{ label: "About", href: "/about", active: path.startsWith("/about") },
-	{ label: "Craft", href: "/craft", active: path.startsWith("/craft") },
+	{ label: "Work", href: "/#works", match: "/works/" },
+	{ label: "About", href: "/about", match: "/about" },
+	{ label: "Craft", href: "/craft", match: "/craft" },
 	{
 		label: "Blog",
 		href: "https://narayanthinks.notion.site/Thoughts-31b1da77c6ce80de92bafba08717bc69",
 		external: true,
 	},
 ];
+const isActive = (m?: string) => !!m && path.startsWith(m);
 ---
 
-<header class="bar-navigation">
-	<div class="bar-nav-inner">
-		<span class="bar-screw bar-screw--tl" aria-hidden="true"></span>
-		<span class="bar-screw bar-screw--tr" aria-hidden="true"></span>
-		<span class="bar-screw bar-screw--bl" aria-hidden="true"></span>
-		<span class="bar-screw bar-screw--br" aria-hidden="true"></span>
+<header
+	class="bar-navigation"
+	id="bar-navigation"
+	data-split={isCaseStudy ? "true" : "false"}
+	transition:persist="bar-navigation"
+	transition:animate="none"
+>
+	<svg class="bar-goo-defs" width="0" height="0" aria-hidden="true" focusable="false">
+		<defs>
+			<filter id="bar-goo" x="-5%" y="-50%" width="110%" height="200%" color-interpolation-filters="sRGB">
+				<feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur"></feGaussianBlur>
+				<feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="goo"></feColorMatrix>
+				<feComposite in="SourceGraphic" in2="goo" operator="atop"></feComposite>
+			</filter>
+		</defs>
+	</svg>
 
-		<a href="/" class="bar-nav-logo" aria-label="Narayan Ashanahalli — home">
-			{
-				[1, 2, 3].map((n) => (
-					<img
-						class={`bar-logo-frame ${n === 1 ? "is-on" : ""}`}
-						src={`/logos/happy ${n}.png`}
-						alt=""
-						width="30"
-						height="30"
-						loading="eager"
-						decoding="sync"
-					/>
-				))
-			}
-		</a>
+	<!-- Background shapes (goo filtered): logo blob, neck, links blob -->
+	<div class="bar-bg" aria-hidden="true">
+		<span class="bg-l"></span>
+		<span class="bg-m"></span>
+		<span class="bg-r"></span>
+	</div>
 
-		<nav class="bar-nav-links" aria-label="Primary">
+	<!-- Content (not filtered) -->
+	<div class="bar-content">
+		<div class="bar-slot bar-slot--l">
+			<span class="bar-screw bar-screw--tl" aria-hidden="true"></span>
+			<span class="bar-screw bar-screw--bl" aria-hidden="true"></span>
+			<a href="/" class="bar-nav-logo" aria-label="Narayan Ashanahalli — home">
+				{
+					[1, 2, 3].map((n) => (
+						<img
+							class={`bar-logo-frame ${n === 1 ? "is-on" : ""}`}
+							src={`/logos/happy ${n}.png`}
+							alt=""
+							width="30"
+							height="30"
+							loading="eager"
+							decoding="sync"
+						/>
+					))
+				}
+			</a>
+		</div>
+
+		<nav class="bar-slot bar-slot--r bar-nav-links" aria-label="Primary">
+			<span class="bar-screw bar-screw--tr" aria-hidden="true"></span>
+			<span class="bar-screw bar-screw--br" aria-hidden="true"></span>
 			{
 				links.map((l) => (
 					<a
 						href={l.href}
-						class={`bar-nav-link ${l.active ? "is-active" : ""}`}
+						class={`bar-nav-link ${isActive(l.match) ? "is-active" : ""}`}
+						data-match={l.match}
 						target={l.external ? "_blank" : undefined}
 						rel={l.external ? "noopener noreferrer" : undefined}
 					>
@@ -57,39 +88,88 @@ const links = [
 </header>
 
 <script>
-	// All three frames are in the DOM up front and just toggled, so no frame
-	// ever has to be fetched/decoded mid-animation (that caused a blank frame).
+	// Runs once (module script); the header element itself persists across
+	// navigations, so everything page-dependent is re-synced on page-load.
+	function syncBar() {
+		const nav = document.getElementById("bar-navigation");
+		if (!nav) return;
+		const p = location.pathname;
+		nav.dataset.split = String(/^\/works\/[^/]+/.test(p));
+		nav.querySelectorAll<HTMLAnchorElement>(".bar-nav-link[data-match]").forEach((a) => {
+			a.classList.toggle("is-active", p.startsWith(a.dataset.match || "\0"));
+		});
+	}
+
+	// Width of the links pill drives the width of its background blob.
+	let ro: ResizeObserver | null = null;
+	function observeLinks() {
+		const nav = document.getElementById("bar-navigation");
+		const slot = nav?.querySelector<HTMLElement>(".bar-slot--r");
+		if (!nav || !slot) return;
+		const set = () => nav.style.setProperty("--links-w", `${slot.offsetWidth}px`);
+		set();
+		ro?.disconnect();
+		ro = new ResizeObserver(set);
+		ro.observe(slot);
+	}
+
+	// All three logo frames are in the DOM up front and just toggled, so no
+	// frame is ever fetched/decoded mid-animation. Same idle speed as classic.
 	function setupBarLogo() {
-		const frames = Array.from(
-			document.querySelectorAll<HTMLImageElement>(".bar-logo-frame"),
-		);
+		const frames = Array.from(document.querySelectorAll<HTMLImageElement>(".bar-logo-frame"));
 		if (!frames.length) return;
-		let i = 0;
+		let i = frames.findIndex((f) => f.classList.contains("is-on"));
+		if (i < 0) i = 0;
 		const w = window as any;
 		if (w._barLogoInterval) clearInterval(w._barLogoInterval);
-		// Same idle cycle speed as the classic header logo
 		w._barLogoInterval = window.setInterval(() => {
 			frames[i].classList.remove("is-on");
 			i = (i + 1) % frames.length;
 			frames[i].classList.add("is-on");
 		}, 420);
 	}
-	setupBarLogo();
-	document.addEventListener("astro:page-load", setupBarLogo);
+
+	function initBar() {
+		syncBar();
+		observeLinks();
+		setupBarLogo();
+	}
+	initBar();
+	document.addEventListener("astro:page-load", initBar);
 </script>
+
+<style is:global>
+	/* Lift the header out of the page-level cross-fade/fallback fade so it
+	   stays perfectly still while the rest of the page transitions. Only the
+	   (live, persisted) "new" layer is shown; no group/old/new animation. */
+	.bar-navigation {
+		view-transition-name: bar-navigation;
+	}
+	::view-transition-group(bar-navigation) {
+		animation: none;
+	}
+	::view-transition-old(bar-navigation) {
+		display: none;
+	}
+	::view-transition-new(bar-navigation) {
+		animation: none;
+	}
+</style>
 
 <style>
 	.bar-navigation {
 		position: fixed;
 		top: 16px;
-		/* Middle-column width: matches the centre column of the 3-col Craft grid
-		   (48px page padding, 12px gaps), centred on the page. */
 		left: 50%;
 		transform: translateX(-50%);
 		width: var(--header-width);
+		height: 41px;
 		z-index: 20000;
 		--bar-bg: #e4e2de;
 		--bar-screw: #a9a7a2;
+		--links-w: 226px;
+		--ease: cubic-bezier(0.65, 0, 0.2, 1);
+		transition: width 0.65s var(--ease);
 	}
 
 	:global([data-theme="dark"]) .bar-navigation,
@@ -98,16 +178,80 @@ const links = [
 		--bar-screw: rgba(218, 221, 208, 0.35);
 	}
 
-	.bar-nav-inner {
-		position: relative;
+	/* Split: bar spans the page (16px each side); neck pinches off */
+	.bar-navigation[data-split="true"] {
+		width: calc(100% - 32px);
+	}
+
+	.bar-goo-defs {
+		position: absolute;
+		width: 0;
+		height: 0;
+		pointer-events: none;
+	}
+
+	/* ---- background shapes ---- */
+	.bar-bg {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		align-items: center;
+		filter: url(#bar-goo);
+		pointer-events: none;
+	}
+	.bg-l,
+	.bg-m,
+	.bg-r {
+		display: block;
+		background: var(--bar-bg);
+		height: 41px;
+		transition:
+			height 0.5s var(--ease),
+			border-radius 0.5s var(--ease);
+	}
+	.bg-l {
+		flex: 0 0 46px;
+		border-radius: 6px 0 0 6px;
+	}
+	.bg-r {
+		flex: 0 0 var(--links-w);
+		border-radius: 0 6px 6px 0;
+	}
+	.bg-m {
+		flex: 1 1 auto;
+		border-radius: 0;
+	}
+	.bar-navigation[data-split="true"] .bg-l,
+	.bar-navigation[data-split="true"] .bg-r {
+		border-radius: 6px;
+	}
+	.bar-navigation[data-split="true"] .bg-m {
+		height: 0;
+		border-radius: 999px;
+	}
+
+	/* ---- content ---- */
+	.bar-content {
+		position: absolute;
+		inset: 0;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+	}
+
+	.bar-slot {
+		position: relative;
 		height: 41px;
-		padding: 0 28px;
-		background: var(--bar-bg);
-		border-radius: 6px;
-		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+	}
+	.bar-slot--l {
+		width: 46px;
+		justify-content: center;
+	}
+	.bar-slot--r {
+		padding: 0 20px;
+		gap: 16px;
 	}
 
 	.bar-screw {
@@ -117,19 +261,15 @@ const links = [
 		border-radius: 50%;
 		background: var(--bar-screw);
 	}
-	.bar-screw--tl { top: 5px; left: 5px; }
+	.bar-screw--tl { top: 5px; left: 4px; }
+	.bar-screw--bl { bottom: 5px; left: 4px; }
 	.bar-screw--tr { top: 5px; right: 5px; }
-	.bar-screw--bl { bottom: 5px; left: 5px; }
 	.bar-screw--br { bottom: 5px; right: 5px; }
 
 	.bar-nav-logo {
 		position: relative;
 		width: 30px;
 		height: 30px;
-		/* Visible ghost sits ~14px from the bar's left edge (28px padding - 21px
-		   + ~7px of empty canvas inside the sprite): about the same gap as
-		   above/below it, and clear of the corner screw. */
-		margin-left: -20px;
 	}
 	.bar-logo-frame {
 		position: absolute;
@@ -139,7 +279,7 @@ const links = [
 		object-fit: contain;
 		opacity: 0;
 		/* Artwork sits ~4% right / ~2% low of its canvas centre; nudge it. */
-		transform: translate(-1.5px, -0.7px);
+		transform: translate(-1.3px, -0.6px);
 	}
 	.bar-logo-frame.is-on {
 		opacity: 1;
@@ -151,17 +291,9 @@ const links = [
 		color: var(--text-primary);
 		text-decoration: none;
 		letter-spacing: -0.01em;
-	}
-
-	.bar-nav-links {
-		display: flex;
-		align-items: center;
-		gap: 16px;
-	}
-
-	.bar-nav-link {
 		opacity: 0.85;
 		transition: opacity 0.2s ease;
+		white-space: nowrap;
 	}
 	.bar-nav-link:hover,
 	.bar-nav-link.is-active {
@@ -173,8 +305,16 @@ const links = [
 	}
 
 	@media (max-width: 600px) {
-		.bar-nav-inner { padding: 0 18px; }
-		.bar-nav-links { gap: 12px; }
+		.bar-slot--r { padding: 0 14px; gap: 12px; }
 		.bar-nav-link { font-size: 12.5px; }
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.bar-navigation,
+		.bg-l,
+		.bg-m,
+		.bg-r {
+			transition: none;
+		}
 	}
 </style>

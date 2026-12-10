@@ -1,7 +1,7 @@
 ---
 import Layout from "./Layout.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
-import HomeNavigation from "../components/HomeNavigation.astro";
+import SiteNav from "../components/SiteNav.astro";
 import Footer from "../components/Footer.astro";
 import NextProjectBanner from "../components/NextProjectBanner.astro";
 import { Image } from "astro:assets";
@@ -109,7 +109,7 @@ const hoverColor =
 ---
 
 <Layout title={`${title} | Narayan Ashanahalli`} preloadImageHref={heroImage}>
-    <HomeNavigation />
+    <SiteNav />
     <div
         class="case-study-controls"
         style={`--project-category-color: ${activeColor}; --project-category-hover-color: ${hoverColor};`}

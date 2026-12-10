@@ -3,7 +3,7 @@
 //   Default: the new bar header.
 //   Classic: add ?nav=classic to any URL (remembered in localStorage),
 //            and ?nav=bar to switch back.
-// Case-study pages (ProjectLayout) still use HomeNavigation directly.
+// Used on every page, including case studies (where the bar splits in two).
 import HomeNavigation from "./HomeNavigation.astro";
 import BarNavigation from "./BarNavigation.astro";
 ---
@@ -13,6 +13,8 @@ import BarNavigation from "./BarNavigation.astro";
 
 <script is:inline>
 	(function () {
+		if (window.__navVariantInit) return;
+		window.__navVariantInit = true;
 		function applyNavVariant() {
 			var q = new URLSearchParams(location.search).get("nav");
 			if (q === "classic" || q === "bar") localStorage.setItem("navVariant", q);
