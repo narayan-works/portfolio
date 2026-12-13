@@ -298,7 +298,7 @@
 </style>
 
 <script>
-    import { playSound } from "../utils/sounds";
+    import { play } from "cuelume";
 
     /*
      * Selected color for each filter (the color the glider would land on after click).
@@ -383,7 +383,7 @@
                 const target = e.currentTarget as HTMLElement;
                 if (target.classList.contains("active")) return; // already selected
 
-                playSound.tab();
+                play("select");
 
                 // Deselect current active button (dissolves slowly via 0.8s transition)
                 const currentActive = container.querySelector(

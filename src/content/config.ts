@@ -5,6 +5,7 @@ const projects = defineCollection({
 	schema: z.object({
 		title: z.string(),
 		description: z.string(),
+		homeDescription: z.string().optional(),   // the home list's line: the same idea, with **bold** phrases (plain `description` is used elsewhere)
 		category: z.string().optional(), // 'thinking', 'embodied', 'spatial', 'strategy'
 		heroImage: z.string().optional(),
 		order: z.number().optional().default(0),

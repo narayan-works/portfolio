@@ -50,3 +50,7 @@ Font family CSS vars (`--font-title`, `--font-sans`, `--font-mono`) are defined 
 ## Documentation sync rule
 
 `docs/Developer Documentation.html` and `docs/Design System.html` are hand-maintained reference docs for this codebase. Whenever you make a large or structural change (new architecture pattern, new per-slug map, new category, new component convention, changed asset/font workflow, etc.), update the relevant section of `docs/Developer Documentation.html` (or `Design System.html` for visual/design-token changes) in the same change — don't leave the docs describing stale behavior.
+
+## Scootch notes ("sc")
+
+Scootch is a dev-only inspector (`<ScootchDev />` in `Layout.astro`, notes saved to `.notes/notes.json` by the `scootchNotes()` Vite plugin in `astro.config.mjs`). When the user says "sc": read `.notes/notes.json`, act on every open note, then mark each one resolved with a one-line reply.

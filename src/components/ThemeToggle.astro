@@ -2,9 +2,9 @@
 
 ---
 
-<button id="theme-toggle" aria-label="Toggle Dark Mode">
+<button id="theme-toggle" aria-label="Toggle Dark Mode" data-cuelume-toggle>
     <span class="icon-wrap">
-        <!-- Sun Icon (shown in Dark Mode; click switches to Light) -->
+        <!-- Sun Icon (shown in Light Mode; click switches to Dark) -->
         <svg
             class="sun-icon"
             xmlns="http://www.w3.org/2000/svg"
@@ -34,11 +34,11 @@
             ></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg
         >
 
-        <!-- Moon Icon (shown in Light Mode; click switches to Dark) -->
+        <!-- Moon Icon (shown in Dark Mode; click switches to Light) -->
         <svg
             class="moon-icon"
             xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
+            viewBox="2 2 20 20"
             fill="none"
             stroke="currentColor"
             stroke-width="2"
@@ -106,30 +106,28 @@
             transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
-    /* Dark Mode (Default): sun shown, click switches to light */
-    .sun-icon {
+    /* Dark Mode (Default): the moon is shown (the icon is the current mode), click switches to light */
+    .moon-icon {
         opacity: 1;
         transform: rotate(0deg) scale(1);
     }
-    .moon-icon {
+    .sun-icon {
         opacity: 0;
         transform: rotate(-90deg) scale(0.5);
     }
 
-    /* Light Mode: moon shown, click switches to dark */
-    :global([data-theme="light"]) .sun-icon {
+    /* Light Mode: the sun is shown, click switches to dark */
+    :global([data-theme="light"]) .moon-icon {
         opacity: 0;
         transform: rotate(90deg) scale(0.5);
     }
-    :global([data-theme="light"]) .moon-icon {
+    :global([data-theme="light"]) .sun-icon {
         opacity: 1;
         transform: rotate(0deg) scale(1);
     }
 </style>
 
 <script>
-    import { playSound } from "../utils/sounds";
-
     function setupToggle() {
         const btn = document.getElementById("theme-toggle");
         if (!btn || (btn as any)._hasThemeListener) return;
@@ -144,7 +142,6 @@
                 element.setAttribute("data-theme", "light");
                 localStorage.setItem("theme", "light");
             }
-            playSound.theme();
         });
     }
 

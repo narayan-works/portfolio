@@ -1,7 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import SiteNav from "../components/SiteNav.astro";
-import ThemeToggle from "../components/ThemeToggle.astro";
 import Footer from "../components/Footer.astro";
 import WorksFilter from "../components/WorksFilter.astro";
 import WorksListRow from "../components/WorksListRow.astro";
@@ -26,7 +25,7 @@ const CATEGORIES: Record<string, string[]> = {
 	pointo: ["hardware-ux"],
 	"hey-clicky": ["web-ux"],
 	"prompt-nodes": ["web-ux"],
-	lab4c: ["web-ux"],
+	"lab-commons": ["web-ux"],
 	detour: ["mobile-ux"],
 	serendipidity: ["mobile-ux"],
 	piko: ["hardware-ux"],
@@ -42,7 +41,7 @@ const heroImages: Record<string, ImageMetadata> = {
 	pointo: pointoHero,
 	serendipidity: serendipityHero,
 	musibuddy: musibuddyHero,
-	lab4c: lab4cHero,
+	"lab-commons": lab4cHero,
 };
 
 const PROJECT_ORDER = [
@@ -50,7 +49,7 @@ const PROJECT_ORDER = [
 	"pointo",
 	"hey-clicky",
 	"prompt-nodes",
-	"lab4c",
+	"lab-commons",
 	"detour",
 	"serendipidity",
 	"piko",
@@ -70,6 +69,47 @@ const allProjects = (await getCollection("projects"))
 	description="👋 I'm Narayan Ashanahalli, a Design Engineer who builds end-to-end products and tools across digital and physical surfaces attempting to augment how people think/ live/ work with AI."
 	fullWidth={true}
 >
+	<style is:global>
+		/* the first-load intro (see SiteGhost): no header and a full-screen green from the first paint, so nothing flashes before the ghost's code is up */
+		html[data-ghost-intro] .bar-navigation, html[data-ghost-intro] .home-navigation { clip-path: inset(0 50% 0 50%); }
+		/* a reload: the content waits too (it comes in with the header, when the intro hands off) */
+		html[data-ghost-reload] .layout-sidebar, html[data-ghost-reload] .layout-content > :not(.bar-navigation):not(.home-navigation):not(#site-ghost-layer):not(astro-island):not(svg):not(script):not(style) { opacity: 0; }
+		html[data-ghost-reveal] .layout-sidebar, html[data-ghost-reveal] .layout-content > * { transition: opacity 900ms ease; }
+		html[data-ghost-green]::after { content: ''; position: fixed; inset: 0; background: #38bb39; z-index: 2147482000; pointer-events: none; } /* (flat: the fine dither is painted over it by the script below on the first frame; a second texture here showed up as a different dither first) */
+	</style>
+	<script is:inline>
+		(function () {
+			var r = document.documentElement;
+			if (window.__siteGhostBooted || location.pathname !== '/') return; // only the first load of the visit, on the home page (client-side visits to / never replay it)
+			// A first load: the fine dither green is painted right here, on the very first frame, with the same random numbers and maths as DitherGreen's makeFine() (so when the ghost's code
+			// takes over, it is the same pixels: one dither, not two). Only for the 'fine' look (the default); another look just gets the flat green until its own is up.
+			function bootGreen() {
+				try {
+					var look = localStorage.getItem('ghostGreenLook'); if (look && look !== 'fine') return;
+					var dpr = 1, W = Math.ceil(innerWidth * dpr), H = Math.ceil(innerHeight * dpr);
+					var cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.id = 'boot-green';
+					cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixelated;z-index:2147482000;pointer-events:none';
+					var ctx = cv.getContext('2d'), img = ctx.createImageData(W, H), px = new Uint32Array(img.data.buffer), seed = 21, mx = Math.hypot(W / 2, H / 2);
+					var DARK = (255 << 24) | (46 << 16) | (159 << 8) | 44, BASE = (255 << 24) | (57 << 16) | (187 << 8) | 56;
+					for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+						seed = (seed + 0x6d2b79f5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; var rv = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+						var d = Math.hypot(x - W / 2, y - H / 2) / mx;
+						px[y * W + x] = rv < 0.05 + 0.4 * d * d ? DARK : BASE;
+					}
+					ctx.putImageData(img, 0, 0); document.documentElement.appendChild(cv); window.__bootGreen = cv;
+				} catch (e) {}
+			}
+			try {
+				if (sessionStorage.getItem('ghostIntroSeen')) { // a reload: the same intro, played small at the logo (no green); the header's own easing is off while it first lays out
+					r.setAttribute('data-site-ghost', ''); r.setAttribute('data-resizing', ''); r.setAttribute('data-ghost-reload', '');
+					var off = function () { setTimeout(function () { r.removeAttribute('data-resizing'); }, 700); };
+					if (document.readyState === 'complete') off(); else window.addEventListener('load', off);
+				} else { r.setAttribute('data-ghost-intro', ''); r.setAttribute('data-ghost-green', ''); r.setAttribute('data-ghost-framehold', ''); bootGreen(); }
+			} catch (e) { r.setAttribute('data-ghost-intro', ''); r.setAttribute('data-ghost-green', ''); r.setAttribute('data-ghost-framehold', ''); }
+			// safety: if the ghost's code never comes up, do not leave the header hidden or the screen green
+			setTimeout(function () { if (!window.__siteGhostBooted) { window.__siteGhostGaveUp = true; r.removeAttribute('data-ghost-intro'); r.removeAttribute('data-ghost-green'); r.removeAttribute('data-ghost-reload'); r.removeAttribute('data-ghost-framehold'); var bg = document.getElementById('boot-green'); if (bg) bg.remove(); } }, 3000); // the ghost's code is not here after 3s (a slow connection): show the page, and the ghost joins, without the intro, when it arrives
+		})();
+	</script>
 	<SiteNav />
 
 	<div class="works-list-layout">
@@ -87,8 +127,8 @@ const allProjects = (await getCollection("projects"))
 						>
 					</div>
 					<div class="bio-line-2">
-						who builds end-to-end products and tools to augment how
-						humans work and/or play.
+						looking to build end-to-end products &amp; tools to augment
+						how humans work and/or play. :)
 					</div>
 				</div>
 			</div>
@@ -141,6 +181,7 @@ const allProjects = (await getCollection("projects"))
 						<WorksListRow
 							title={project.data.title}
 							description={project.data.description}
+							homeDescription={project.data.homeDescription}
 							tags={project.data.tags}
 							href={
 								project.data.linkToCta && project.data.ctaUrl
@@ -198,14 +239,15 @@ const allProjects = (await getCollection("projects"))
 		</div>
 	</div>
 
-	<div class="toggle-floater">
-		<div class="sidebar-controls">
-			<ThemeToggle />
-		</div>
-	</div>
+	<canvas id="home-dither-frame" aria-hidden="true"></canvas>
 </Layout>
 
 <style>
+	@media (max-width: 768px) { #home-dither-frame { display: none; } }
+	/* the first load: the frame is held back until the green is crumbling away at the edges, and then comes up out of the crumble (SiteGhost) */
+	:global(html[data-ghost-framehold]) #home-dither-frame { opacity: 0; }
+	#home-dither-frame { transition: opacity 600ms ease; }
+	#home-dither-frame { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; z-index: 19999; }
 	.sr-only {
 		position: absolute;
 		width: 1px;
@@ -223,7 +265,7 @@ const allProjects = (await getCollection("projects"))
 		width: 100%;
 		max-width: 100%;
 		box-sizing: border-box;
-		padding: 450px 48px 0;
+		padding: 420px 48px 0;
 		margin: 0;
 		background: var(--bg-primary);
 		min-height: 100vh;
@@ -231,7 +273,7 @@ const allProjects = (await getCollection("projects"))
 
 	.hero-bio {
 		max-width: var(--content-col);
-		margin: 0 auto 40px;
+		margin: 0 auto 80px;
 	}
 
 	.hero-headline {
@@ -256,7 +298,7 @@ const allProjects = (await getCollection("projects"))
 
 	.bio-line-1 {
 		font-family: "Google Sans", sans-serif;
-		font-size: 36px;
+		font-size: 30px;
 		font-weight: 350;
 		letter-spacing: -0.02em;
 		line-height: 1.04;
@@ -264,13 +306,14 @@ const allProjects = (await getCollection("projects"))
 	}
 
 	.dynamic-color-text {
+		font-size: 30px;
 		color: #42be4a;
 		transition: color 0.4s ease;
 	}
 
 	.bio-line-2 {
 		font-family: "Google Sans", sans-serif;
-		font-size: 36px;
+		font-size: 30px;
 		font-weight: 350;
 		letter-spacing: -0.02em;
 		line-height: 1.04;
@@ -279,7 +322,7 @@ const allProjects = (await getCollection("projects"))
 
 	.hero-actions-row {
 		display: flex;
-		justify-content: flex-end;
+		justify-content: flex-start;
 		align-items: flex-start;
 		flex-wrap: wrap;
 		gap: 3rem;
@@ -291,7 +334,7 @@ const allProjects = (await getCollection("projects"))
 	.hero-actions-left {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-end;
+		align-items: flex-start;
 		gap: 0.25rem;
 	}
 
@@ -299,7 +342,7 @@ const allProjects = (await getCollection("projects"))
 		display: flex;
 		flex-direction: column;
 		justify-content: flex-start;
-		align-items: flex-end;
+		align-items: flex-start;
 		gap: 0.2rem;
 		margin-top: 0.25rem;
 	}
@@ -431,6 +474,90 @@ const allProjects = (await getCollection("projects"))
 		z-index: 1;
 	}
 
+	/* ===== EXPERIMENT: home work list as a compact table =====
+	   Desktop rows only (below 1024px the mobile cards are untouched). All of it is an override on top of WorksListRow: the title (20px) on the left, the one-line description (13px, with bold phrases) on the right, a hairline between rows; no images, tags or meta. Deleting this block restores the old rows. */
+	.works-list-rows { --wl-title: #000000; --wl-desc: #6a6a6a; --wl-strong: #000000; }
+	:global([data-theme="light"]) .works-list-rows { --wl-title: #000000; --wl-desc: #6a6a6a; --wl-strong: #000000; }
+	:global(html:not([data-theme="light"])) .works-list-rows { --wl-title: #d9d8d2; --wl-desc: #9b9a94; --wl-strong: #d9d8d2; }   /* the same steps on the dark theme */
+	.works-list-rows { display: block; padding-top: 0; }
+	.works-list-header-wrapper :global(.works-list-title) { display: none; }                  /* (as in the mock-up: only the filter sits above the list) */
+	.works-list-header-wrapper :global(.works-list-header) { justify-content: flex-start; }
+	.works-list-header-wrapper { padding-bottom: 24px; }                                     /* the space between the filter buttons and the first divider line (was 10px) */
+	.works-list-rows :global(.works-list-row::after) { display: block !important; opacity: 1 !important; }   /* the hairline under each row */
+	.works-list-rows :global(.works-list-row:first-child::before) { display: block !important; opacity: 1 !important; }
+	.works-list-rows :global(.works-list-row__link) {
+		display: grid !important;
+		grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr) !important;
+		column-gap: 12px !important;
+		align-items: start;
+		margin: 0 var(--row-bleed);
+		padding: 10px 0 20px !important;   /* 10px from the divider line to the title, 20px from the hero image (or the text) to the line under it */
+		border: 0 !important;
+		border-radius: 0 !important;
+		background: none !important;
+		box-shadow: none !important;
+		backdrop-filter: none !important;
+		-webkit-backdrop-filter: none !important;
+		transform: none !important;
+	}
+	.works-list-rows :global(.works-list-row__left),
+	.works-list-rows :global(.works-list-row__right) { padding: 0 !important; display: block !important; }
+	.works-list-rows :global(.works-list-row__title) {
+		font-family: "Google Sans", var(--font-sans), sans-serif;
+		font-size: 24px !important;
+		font-weight: 400 !important;
+		line-height: 1.2;
+		letter-spacing: -0.01em;
+		color: var(--wl-title) !important;
+		text-shadow: none !important;
+	}
+	.works-list-rows :global(.works-list-row__description) {
+		font-family: "Google Sans", var(--font-sans), sans-serif;
+		font-size: 14px !important;
+		font-weight: 400 !important;
+		line-height: 1.15;
+		color: var(--wl-desc) !important;
+		opacity: 1 !important;
+	}
+	.works-list-rows :global(.works-list-row__description strong) { font-weight: 400; color: inherit; letter-spacing: inherit; transition: color 0.3s ease; }   /* closed: the line is plain */
+	.works-list-rows :global(.works-list-row:hover .works-list-row__description strong),
+	.works-list-rows :global(.works-list-row.works-list-row--expanded .works-list-row__description strong),
+	.works-list-rows[data-open-all] :global(.works-list-row__description strong) { color: var(--wl-title); }   /* hover (or opened from a rail dot): the key phrases take the title's colour */
+	.works-list-filter :global(.filter-btn) { font-size: 14px; }                                  /* the filter buttons match the description text */
+	.works-list-filter :global(.segmented-control),
+	.works-list-filter :global(.filter-btn) { border-radius: 0 !important; }                    /* sharp corners on the filter bar and its buttons */
+	.works-list-filter :global(.segmented-control) { padding: 0 !important; gap: 0 !important; height: 28px !important; transform: none !important; }   /* flush to the left edge: no inner padding, no 5px nudge */
+	/* when a row is open (hover, expanded, or all open) its hero has 20px of space above the row's divider line */
+	.works-list-rows :global(.works-list-row__link) { transition: padding-bottom 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+	.works-list-rows :global(.works-list-row:hover .works-list-row__link),
+	.works-list-rows :global(.works-list-row.works-list-row--expanded .works-list-row__link),
+	.works-list-rows[data-open-all] :global(.works-list-row__link) { padding-bottom: 20px !important; }   /* 20px between each hero image and the divider line under its row */
+	/* hover: the hero image unfolds under the description */
+	.works-list-rows :global(.works-list-row__home-img) {
+		display: grid !important;
+		grid-column: 1 / -1;                                         /* the image runs the full width of the row, under the title and the description */
+		grid-template-rows: 0fr;                                     /* closed: the image is folded away */
+		opacity: 0;
+		margin-top: 0;
+		transition: grid-template-rows 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), margin-top 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+	}
+	.works-list-rows :global(.works-list-row__home-img-inner) { min-height: 0; overflow: hidden; }
+	.works-list-rows :global(.works-list-row__home-img img) { display: block; width: 100%; height: auto; }
+	.works-list-rows :global(.works-list-row:hover .works-list-row__home-img),
+	.works-list-rows :global(.works-list-row.works-list-row--expanded .works-list-row__home-img),
+	.works-list-rows[data-open-all] :global(.works-list-row__home-img) { grid-template-rows: 1fr; opacity: 1; margin-top: 10px; }
+	.works-list-rows :global(.works-list-row__image-reveal),
+	.works-list-rows :global(.works-list-row__tags-reveal),
+	.works-list-rows :global(.works-list-row__meta-reveal) { display: none !important; }
+	/* hover: the row's title steps up a little */
+	.works-list-rows :global(.works-list-row:hover .works-list-row__title) { color: var(--wl-title) !important; }   /* (the title keeps its colour on hover, so the phrases match it exactly) */
+	.works-list-rows :global(.works-list-row.works-list-row--expanded),
+	.works-list-rows :global(.works-list-row:hover) { background: none !important; }
+	/* the footer always paints over the list */
+	:global(.works-list-layout .site-footer) { position: relative; z-index: 5; }
+	.works-list-rows { isolation: isolate; }
+	/* ===== /EXPERIMENT ===== */
+
 	.toggle-floater {
 		position: fixed !important;
 		bottom: 24px !important;
@@ -449,6 +576,9 @@ const allProjects = (await getCollection("projects"))
 		gap: 1rem;
 		align-items: center;
 	}
+
+	/* a native jump to #works (no script) also stops below the header bar */
+	#works { scroll-margin-top: 97px; }
 
 	.works-deck-section {
 		position: relative;
@@ -504,19 +634,19 @@ const allProjects = (await getCollection("projects"))
 		}
 		.works-header-divider {
 			display: block;
-			height: 1px;
-			background: var(--border-subtle);
+			height: 0;                                                   /* no line on a phone: the first row has its own line right under the filter */
+			background: none;
 			width: calc(100% + 48px);
 			margin-left: -24px;
 			margin-right: -24px;
 			margin-top: 20px;
-			margin-bottom: 24px;
+			margin-bottom: 0;
 		}
 		.works-list-rows {
-			display: none !important;
+			display: block !important;                                   /* mobile uses the same list as desktop, every row open (the stacked card deck is retired) */
 		}
 		.works-mobile-cards {
-			display: flex !important;
+			display: none !important;
 			flex-direction: column;
 			gap: 0;
 			width: 100%;
@@ -712,6 +842,11 @@ const allProjects = (await getCollection("projects"))
 	}
 
 	@media (max-width: 640px) {
+		/* a phone: the title, the description and the hero image stack in one column */
+		.works-list-rows :global(.works-list-row__link) {
+			grid-template-columns: minmax(0, 1fr) !important;
+			row-gap: 6px;
+		}
 		.works-list-layout {
 			padding: 260px 16px 0 !important;
 		}
@@ -738,18 +873,43 @@ const allProjects = (await getCollection("projects"))
 			margin-left: -16px;
 			margin-right: -16px;
 			margin-top: 20px;
-			margin-bottom: 24px;
+			margin-bottom: 0;
 		}
 	}
 </style>
 
 <script>
+	// A static frame of green dither round the edges of the window (home page only): a plain stochastic gradient, solid at the very edge and thinning out to a few
+	// stray dots by 15px (almost gone by 10px). One device pixel per dot, so it stays fine on every screen. Drawn once (and again on resize): it costs nothing while the page runs.
+	const FRAME = 15, FALL = 2.4;                                 // css px deep; how fast the dots thin out (higher = dies sooner)
+	function drawDitherFrame() {
+		const cv = document.getElementById("home-dither-frame") as HTMLCanvasElement | null;
+		if (!cv || innerWidth <= 768) return;                          // (not on phones)
+		const dpr = Math.min(window.devicePixelRatio || 1, 3), w = Math.ceil(document.documentElement.clientWidth * dpr), h = Math.ceil(document.documentElement.clientHeight * dpr), band = FRAME * dpr;
+		cv.width = w; cv.height = h;
+		const ctx = cv.getContext("2d")!, img = ctx.createImageData(w, h), px = new Uint32Array(img.data.buffer);
+		const GREEN = (255 << 24) | (57 << 16) | (187 << 8) | 56; // #38bb39
+		let seed = 12345; const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+		for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+			const d = Math.min(x, y, w - 1 - x, h - 1 - y);
+			if (d >= band) continue;
+			if (rnd() < Math.pow(1 - d / band, FALL)) px[y * w + x] = GREEN;   // the chance of a dot, falling from 1 at the edge to 0 at 15px
+		}
+		ctx.putImageData(img, 0, 0);
+	}
+	drawDitherFrame();
+	document.addEventListener("astro:page-load", drawDitherFrame);
+	addEventListener("resize", drawDitherFrame);
 	function setupWorksListFilter() {
 		const rows = Array.from(
 			document.querySelectorAll("[data-categories]"),
 		) as HTMLElement[];
 
+		let current = "all";
 		function applyFilter(filter: string) {
+			current = filter;
+			// a category filter (hardware / web / mobile) opens every card that is left; "all" leaves them closed
+			document.getElementById("works-list-rows")?.toggleAttribute("data-open-all", filter !== "all" || window.innerWidth <= 768);   // (on a phone even "All" has every row open)
 			rows.forEach((row) => {
 				const categories = (
 					row.getAttribute("data-categories") || ""
@@ -763,6 +923,7 @@ const allProjects = (await getCollection("projects"))
 		const validFilters = ["hardware-ux", "web-ux", "mobile-ux"];
 		applyFilter(validFilters.includes(hash) ? hash : "all");
 
+		window.addEventListener("resize", () => applyFilter(current));          // (crossing the phone width opens or closes every row)
 		window.addEventListener("works-filter-change", (e) => {
 			const filter = (e as CustomEvent).detail?.filter || "all";
 			applyFilter(filter);
@@ -800,6 +961,14 @@ const allProjects = (await getCollection("projects"))
 	function lockRowsHeight() {
 		const rows = document.getElementById("works-list-rows");
 		if (!rows) return;
+
+		// A category filter opens every remaining card (data-open-all). Those cards are still growing when this runs,
+		// so a measurement taken now is too short and the page ends above the last cards (the footer sits on top of them).
+		// With every card open nothing shifts on hover anyway: leave the height to the content.
+		if (rows.hasAttribute("data-open-all")) {
+			rows.style.height = "auto";
+			return;
+		}
 
 		if (
 			rows.querySelector(
@@ -863,6 +1032,7 @@ const allProjects = (await getCollection("projects"))
 	window.addEventListener("resize", lockRowsHeight);
 	window.addEventListener("works-filter-change", () => {
 		requestAnimationFrame(lockRowsHeight);
+		setTimeout(lockRowsHeight, 800);   // back to "all": measure again once the cards have finished closing
 	});
 	if (document.fonts) document.fonts.ready.then(lockRowsHeight);
 

@@ -1,86 +1,29 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import SiteNav from "../components/SiteNav.astro";
-import ThemeToggle from "../components/ThemeToggle.astro";
 import Footer from "../components/Footer.astro";
 import GhostRunner from "../components/GhostRunner.astro";
 import { Image } from "astro:assets";
+import { GhostCard } from "../components/ghost3d/behavior/GhostPlay.tsx";
 
 // Projects previously listed here (when this page was "Archive") are offline:
 // their MDX files and /works/<slug> pages are untouched, they are just not
 // listed. Slugs: musibuddy, notionify, working-living-innovating, skywalk-sanctuary.
 
-// Every image dropped into src/assets/projects/craft/ shows up automatically.
-const files = import.meta.glob<ImageMetadata>(
-	"../assets/projects/craft/*.{png,jpg,jpeg,gif}",
-	{ eager: true, import: "default" },
-);
-
-// Optional per-file overrides, keyed by filename (without folder).
-// Anything not listed falls back to a title derived from the filename.
-type Meta = { title?: string; description?: string; tags?: string[]; date?: string };
-const meta: Record<string, Meta> = {
-	// "cursor.gif": { title: "Cursor", description: "…", tags: ["Interaction"], date: "Dec 2026" },
-};
-
-const titleFromFile = (name: string) =>
-	name
-		.replace(/\.[^.]+$/, "")
-		.replace(/\.[^.]+$/, "") // icon.jpg.png
-		.replace(/-[A-Za-z0-9_-]{8}$/, "") // vite hash suffixes
-		.replace(/-\d+w$/, "")
-		.replace(/[_-]+/g, " ")
-		.trim();
-
-// Tag colors (solid, same in light/dark). Unknown tags fall back to neutral.
-const tagColors: Record<string, string> = {
-	AI: "#42A05A",
-	Brand: "#F97F1A",
-	Design: "#F1EA92",
-	Dev: "#5B9BD9",
-	Interaction: "#C3BBBA",
-	Motion: "#9ECBC0",
-	"Visual Design": "#F0CD5B",
-	Illustrations: "#C9A7DD",
-};
-// The filter panel always shows these, in this order.
-const allTags = Object.keys(tagColors);
-const tagColor = (t: string) => tagColors[t] ?? "#D9D6CF";
-
-const items = Object.entries(files)
-	.map(([path, image]) => {
-		const file = path.split("/").pop() as string;
-		const ext = (file.split(".").pop() || "").toLowerCase();
-		const m = meta[file] ?? {};
-		return {
-			file,
-			image,
-			isGif: ext === "gif",
-			title: m.title ?? titleFromFile(file),
-			description: m.description ?? "",
-			tags: m.tags ?? (ext === "gif" ? ["Motion"] : []),
-			date: m.date ?? "",
-		};
-	})
-	.sort((a, b) => a.file.localeCompare(b.file, undefined, { numeric: true }));
+import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 
 ---
 
 <Layout
 	title="Craft | Narayan Ashanahalli"
-	description="Side quests, visual studies, and early prototypes that give me space to keep shaping how I think about people, systems, and context."
+	description="A space showcasing my interaction ideas and builds, added as I make them, alongside older physical and visual work!"
 	fullWidth={true}
 >
 	<SiteNav />
 
 	<div class="craft-layout">
 		<header class="craft-header">
-			<h1 class="craft-title">Craft</h1>
-			<p class="craft-intro">
-				Side quests, visual studies, and early prototypes that give me
-				space to keep shaping how I think about people, systems, and
-				context.
-			</p>
+			<h1 class="craft-title"><span class="craft-title-line">A space showcasing my interaction ideas and builds,</span> <span class="craft-title-line">added as I make them, alongside older physical and visual work!</span></h1>
 		</header>
 
 		<div class="craft-filter">
@@ -111,18 +54,54 @@ const items = Object.entries(files)
 		</div>
 
 		<div class="craft-masonry">
+			<article class="craft-card" data-tags="Interaction|Dev|Motion|Form" data-year={groupYear} data-id="ghost">
+				<button type="button" class="craft-ghost-link" aria-haspopup="dialog">
+					<div class="craft-media craft-ghost-media">
+						<GhostCard client:visible />
+					</div>
+					<div class="craft-body">
+						<h2 class="craft-card-title">Hosty</h2>
+						<p class="craft-card-desc">My portfolio buddy, helps host my digital space when I'm not around. It can do a bunch of cool tricks (honestly a lot cooler than Grokbot). Come check it out!</p>
+						<div class="craft-meta">
+							{["Interaction", "Dev", "Motion", "Form"].map((t) => (
+								<span class="craft-tag" style={`background: ${tagColor(t)};`}>{t}</span>
+							))}
+							<span class="craft-date">{groupYear}</span>
+						</div>
+					</div>
+				</button>
+			</article>
 			{
 				items.map((item) => (
-					<article class="craft-card" data-tags={item.tags.join("|")}>
-						<div class="craft-media">
-							<Image
-								src={item.image}
-								alt={item.title}
-								width={Math.min(item.image.width, 900)}
-								quality={80}
-								loading="lazy"
-								decoding="async"
-							/>
+					<article class="craft-card" data-tags={item.tags.join("|")} data-year={item.year || undefined} data-id={item.id} data-link={item.link || undefined}>
+						<div
+							class={`craft-media${item.cardCrop ? " craft-media--crop" : ""}`}
+							style={item.cardCrop ? `--x:${item.cardCrop[0]};--y:${item.cardCrop[1]};--w:${item.cardCrop[2]};--h:${item.cardCrop[3]};` : undefined}
+						>
+							{item.videos.length ? (
+								<video
+									class="craft-video"
+									src={item.videos[item.cardClip]}
+									data-popup-clips={item.videos.join("|")}
+									data-labels={item.labels.join("|")}
+									width="1152"
+									height="648"
+									muted
+									loop
+									playsinline
+									preload="auto"
+									aria-label={item.title}
+								/>
+							) : (
+								<Image
+									src={item.image}
+									alt={item.title}
+									width={Math.min(item.image.width, 900)}
+									quality={80}
+									loading="lazy"
+									decoding="async"
+								/>
+							)}
 						</div>
 						<div class="craft-body">
 							<h2 class="craft-card-title">{item.title}</h2>
@@ -147,14 +126,374 @@ const items = Object.entries(files)
 		</div>
 	</div>
 
-	<div class="toggle-floater">
-		<div class="sidebar-controls">
-			<ThemeToggle />
-		</div>
-	</div>
 </Layout>
 
 <script>
+	// Clicking a card expands it into a centered popup (the card's own box grows, all four edges at once, into the centered popup).
+	// The Ghost card hands its rect to GhostPlay's modal through the open-ghost event; every other card is built here.
+	const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+	const DUR = 440;
+	const R = "8px"; // the card's own bevel
+	let popOpen = false;
+
+	// Share: a link to this card (/craft#its-title). The native share sheet where there is one, otherwise the link is copied.
+	const SHARE_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>';
+	const SOUND_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2V15H6L11 19V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+	const MUTE_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2V15H6L11 19V5Z"/><path d="M23 9L17 15M17 9L23 15"/></svg>';
+	const CHECK_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+	const titleSlug = (card: HTMLElement) =>
+		(card.querySelector(".craft-card-title")?.textContent ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+	const slugOf = (card: HTMLElement) => card.dataset.id || titleSlug(card);        // the fixed id first
+	async function shareCard(title: string, slug: string, btn: HTMLElement) {
+		const url = `${location.origin}${location.pathname}#${slug}`;
+		try {
+			if (navigator.share) { await navigator.share({ title, url }); return; }
+		} catch (e) { if ((e as Error).name === "AbortError") return; }
+		try {
+			await navigator.clipboard.writeText(url);
+			btn.innerHTML = CHECK_ICON;
+			btn.title = "Link copied";
+			play("success", { emphasis: "subtle" });
+			setTimeout(() => { btn.innerHTML = SHARE_ICON; btn.title = "Share"; }, 1400);
+		} catch { /* no clipboard: nothing to do */ }
+	}
+
+	// A video card: its clips (data-clips, "a|b|c") play one after another, round and round. The card's video only runs while it is on screen.
+	function cycleClips(v: HTMLVideoElement, onChange?: (i: number) => void): (i: number) => void {
+		const clips = (v.dataset.clips || "").split("|").filter(Boolean);
+		if (clips.length < 2) { v.loop = true; return () => {}; }
+		let i = Math.max(0, clips.findIndex((c) => v.src.endsWith(c)));
+		const go = (n: number) => {
+			i = (n + clips.length) % clips.length;
+			v.src = clips[i];
+			v.play().catch(() => {});
+			onChange?.(i);
+		};
+		v.addEventListener("ended", () => go(i + 1));
+		return go;
+	}
+	document.querySelectorAll<HTMLVideoElement>(".craft-media video.craft-video").forEach((v) => {   // the card's video: one looped clip, running only while it is on screen
+		if ("IntersectionObserver" in window) {
+			new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }, { threshold: 0.25 }).observe(v);
+		} else v.play().catch(() => {});
+	});
+
+	function openCard(card: HTMLElement) {
+		if (popOpen) return;
+		const img = card.querySelector<HTMLImageElement>(".craft-media img");
+		const vid = card.querySelector<HTMLVideoElement>(".craft-media video");
+		if (!img && !vid) return;
+		const srcW = vid ? 1152 : img!.naturalWidth, srcH = vid ? 648 : img!.naturalHeight;   // (the clips are 1152 x 648 once their black frame is cropped)
+		popOpen = true;
+		const hash = "#" + slugOf(card);                                   // the address bar shows the card's link while its popup is open
+		history.replaceState(history.state, "", hash);
+		const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+		const from = card.getBoundingClientRect();
+
+		const overlay = document.createElement("div");
+		overlay.className = "craft-pop";
+		overlay.setAttribute("role", "dialog");
+		overlay.setAttribute("aria-modal", "true");
+		const panel = document.createElement("div");
+		panel.className = "craft-pop-panel";
+		panel.setAttribute("data-lenis-prevent", "");
+		const media = document.createElement("div");
+		media.className = "craft-pop-media";
+		let popTabs: HTMLElement | null = null;
+		const big: HTMLImageElement | HTMLVideoElement = vid ? document.createElement("video") : document.createElement("img");
+		if (vid) {
+			const v = big as HTMLVideoElement;
+			v.className = "craft-video";
+			v.muted = false; v.playsInline = true; v.preload = "auto";   // with sound (the click that opened the popup lets it play)
+			v.dataset.clips = vid.dataset.popupClips;
+			v.src = vid.currentSrc || vid.src;                              // starts on the clip the card was showing, then carries on through the rest
+			const labels = (vid.dataset.labels || "").split("|").filter(Boolean);
+			const tabs = labels.length ? document.createElement("div") : null;
+			const go = cycleClips(v, (i) => tabs?.querySelectorAll("button.tab").forEach((b, k) => b.setAttribute("aria-pressed", String(k === i))));
+			const clipList = (vid.dataset.popupClips || "").split("|");
+			const start = Math.max(0, clipList.findIndex((c) => v.src.endsWith(c)));
+			if (tabs) {                                                  // the media frame extends down: the tab switcher sits in it, under the video
+				tabs.className = "craft-pop-tabs";
+				tabs.setAttribute("role", "group");
+				tabs.setAttribute("aria-label", "Clips");
+				labels.forEach((l, k) => {
+					const b = document.createElement("button");
+					b.type = "button";
+					b.className = "tab";
+					b.textContent = l;
+					b.setAttribute("aria-pressed", String(k === start));
+					b.addEventListener("click", () => go(k));
+					tabs.append(b);
+				});
+				const mute = document.createElement("button");                // the sound on / off
+				mute.type = "button";
+				mute.className = "mute";
+				const paint = () => { mute.setAttribute("aria-label", v.muted ? "Turn sound on" : "Turn sound off"); mute.innerHTML = v.muted ? MUTE_ICON : SOUND_ICON; };
+				mute.addEventListener("click", () => { v.muted = !v.muted; paint(); });
+				paint();
+				tabs.append(mute);
+				popTabs = tabs;
+			}
+			v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });   // if the browser still refuses sound, play it muted
+		} else {
+			(big as HTMLImageElement).src = img!.currentSrc || img!.src;
+			(big as HTMLImageElement).alt = img!.alt;
+		}
+		// the popup hugs the image: the image is as big as fits in min(880px, window width) x 3/4 of the window height, and the panel is exactly that wide
+		const ratio = (srcW || Number((img ?? vid)!.getAttribute("width")) || 1) / (srcH || Number((img ?? vid)!.getAttribute("height")) || 1);
+		const vw0 = document.documentElement.clientWidth, vh0 = document.documentElement.clientHeight;
+		media.style.width = Math.round(Math.min(Math.min(vw0 - 24, 880) - 32, vh0 * 0.75 * ratio)) + "px";
+		media.append(big);
+		if (popTabs) media.append(popTabs);
+		const body = document.createElement("div");
+		body.className = "craft-pop-body";
+		const h = document.createElement("h2");
+		h.className = "craft-pop-title";
+		h.textContent = card.querySelector(".craft-card-title")?.textContent ?? "";
+		body.append(h);
+		const d = card.querySelector(".craft-card-desc");
+		if (d) {
+			const p = document.createElement("p");
+			p.className = "craft-pop-desc";
+			p.textContent = d.textContent;
+			body.append(p);
+		}
+		const meta = card.querySelector(".craft-meta");
+		if (meta) {
+			const m = meta.cloneNode(true) as HTMLElement;
+			m.classList.add("craft-pop-meta");
+			body.append(m);
+		}
+		const href = card.dataset.link;                                      // Musi-Buddy and Notionify: a way into the full project
+		if (href) {
+			const open = document.createElement("a");
+			open.className = "craft-pop-open";
+			open.href = href;
+			// just the arrow (the same 45-degree arrow as the home page's "CV" link)
+			open.setAttribute("aria-label", "Open project");
+			open.title = "Open project";
+			open.innerHTML = '<svg viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" class="arrow-svg arrow-up-right" aria-hidden="true"><path d="M2 8L8 2M8 2H4M8 2V6"></path></svg>';
+			if (/^https?:/.test(href)) {                                     // an outside site opens in a new tab and the popup stays
+				open.target = "_blank";
+				open.rel = "noopener noreferrer";
+			} else {
+				open.addEventListener("click", () => finish());              // a page of this site: the popup is gone at once (scroll unlocked) as the page changes
+			}
+			const head = document.createElement("div");                      // the title row: the title on the left, the button on the right
+			head.className = "craft-pop-head";
+			body.insertBefore(head, h);
+			head.append(h, open);
+		}
+		const close = document.createElement("button");
+		close.type = "button";
+		close.className = "craft-pop-close";
+		close.setAttribute("aria-label", "Close");
+		close.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';   // (an svg, not a ✕ character: the character sits off-centre in its circle)
+		const share = document.createElement("button");
+		share.type = "button";
+		share.className = "craft-pop-share";
+		share.setAttribute("aria-label", "Share");
+		share.title = "Share";
+		share.innerHTML = SHARE_ICON;
+		panel.append(media, body, share, close);
+		attachShareMenu(share, panel, { url: () => `${location.origin}/craft/${slugOf(card)}/`, title: () => h.textContent ?? "", onCopied: () => play("success", { emphasis: "subtle" }) });   // press (or hold and drag): it splits into copy link, X and LinkedIn
+		overlay.append(panel);
+		document.body.append(overlay);
+		const prevOverflow = document.documentElement.style.overflow;
+		document.documentElement.style.overflow = "hidden";
+		// the card's spot in the grid is not left empty: while the popup is open, plain rectangles stand where the image, the title, each line of the
+		// description, the tags and the year were (measured from the real card, so the layout does not move)
+		const stand = document.createElement("div");
+		stand.className = "craft-card-dummy";
+		stand.setAttribute("aria-hidden", "true");
+		{
+			const o = card.getBoundingClientRect();
+			const block = (r: { left: number; top: number; width: number; height: number }, cls: string, shrink = 1) => {
+				const d = document.createElement("div");
+				const h = Math.max(2, Math.round(r.height * shrink));
+				d.className = "cd-block " + cls;
+				d.style.cssText = `left:${r.left - o.left}px;top:${r.top - o.top + (r.height - h) / 2}px;width:${r.width}px;height:${h}px`;
+				stand.append(d);
+			};
+			const lines = (el: Element | null, cls: string) => {          // one bar per line of text, as long as the line
+				if (!el) return;
+				const range = document.createRange();
+				range.selectNodeContents(el);
+				const seen: DOMRect[] = [];
+				Array.from(range.getClientRects()).forEach((r) => {
+					if (r.width < 2 || seen.some((q) => Math.abs(q.top - r.top) < 3)) return;
+					seen.push(r);
+				});
+				seen.forEach((r) => block(r, cls, 0.55));
+			};
+			const media = card.querySelector(".craft-media");
+			if (media) block(media.getBoundingClientRect(), "cd-media");
+			lines(card.querySelector(".craft-card-title"), "cd-bar cd-title");
+			lines(card.querySelector(".craft-card-desc"), "cd-bar");
+			card.querySelectorAll(".craft-tag").forEach((t) => block(t.getBoundingClientRect(), "cd-tag"));
+			card.querySelectorAll(".craft-date").forEach((t) => block(t.getBoundingClientRect(), "cd-bar", 0.55));
+		}
+		card.classList.add("is-popped");
+		card.append(stand);
+
+		// target: the popup's own size, centered. The panel is fixed-position so its box can grow from the card's box.
+		panel.style.visibility = "hidden";
+		// fit the whole popup (image + title + text + tags) into the window: the panel is exactly as wide as the image (the text wraps to it, it no longer
+		// stretches the panel), and the image is as tall as is left under the text. A tall image gets narrower, a wide one stays wide.
+		{
+			const PAD = 32;                                              // the panel's padding (15 x 2) and border (1 x 2)
+			const natW = srcW || Infinity;                  // never blow an image up past its own size (small gifs like Musi-Buddy looked zoomed in)
+			let mw = Math.min(Math.min(vw0 - 24, 880) - PAD, vh0 * 0.75 * ratio, natW);
+			for (let i = 0; i < 4; i++) {
+				media.style.width = Math.round(mw) + "px";
+				panel.style.width = Math.max(Math.round(mw) + PAD, 300) + "px";
+				const textH = body.getBoundingClientRect().height + (popTabs ? (popTabs as HTMLElement).getBoundingClientRect().height : 0);   // (the tabs live in the media frame, under the video)
+				const next = Math.max(120, Math.min(mw, natW, (vh0 - 24 - PAD - textH) * ratio));
+				if (Math.abs(next - mw) < 1) break;
+				mw = next;
+			}
+		}
+		const to = panel.getBoundingClientRect();
+		const W = Math.min(to.width, document.documentElement.clientWidth - 24), H = Math.min(to.height, document.documentElement.clientHeight - 24);
+		const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;   // (scroll is already locked, so this is the real width)
+		const target = { left: (vw - W) / 2, top: Math.max(12, (vh - H) / 2), width: W, height: H };
+		const box = (r: { left: number; top: number; width: number; height: number }, radius: number) => ({
+			left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", borderRadius: radius,
+		});
+		const place = (r: typeof target) => Object.assign(panel.style, box(r, R));
+		place(target);
+		panel.style.visibility = "";
+		const kids = [body, share, close];
+		let closing = false;
+		// the media itself expands: it starts as wide as the card's image and grows to its final width (its height follows the aspect ratio)
+		const cardMedia = card.querySelector<HTMLElement>(".craft-media");
+		const mediaW = (el: HTMLElement | null) => (el ? el.getBoundingClientRect().width : from.width - 14) + "px";
+		const finalMediaW = media.style.width;
+		const mediaFrom = mediaW(cardMedia);
+
+		if (!reduce) {
+			panel.style.overflow = "hidden";
+			overlay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR, easing: EASE });
+			panel
+				.animate([box(from, R), box(target, R)], { duration: DUR, easing: EASE })
+				.finished.then(() => { panel.style.overflow = ""; }, () => {});
+			media.animate([{ width: mediaFrom }, { width: finalMediaW }], { duration: DUR, easing: EASE });
+			kids.forEach((k) => k.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: DUR, easing: EASE }));
+		}
+
+		const finish = () => {
+			overlay.remove();
+			card.classList.remove("is-popped");
+			stand.remove();
+			if (location.hash === hash) history.replaceState(history.state, "", location.pathname + location.search);
+			document.documentElement.style.overflow = prevOverflow;
+			window.removeEventListener("keydown", onKey);
+			popOpen = false;
+		};
+		const shut = () => {
+			if (closing) return;
+			closing = true;
+			if (reduce) return finish();
+			const back = card.isConnected ? card.getBoundingClientRect() : from;
+			panel.style.overflow = "hidden";
+			media.animate([{ width: finalMediaW }, { width: mediaW(card.isConnected ? cardMedia : null) }], { duration: DUR * 0.8, easing: EASE, fill: "forwards" });
+			overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR * 0.8, easing: EASE, fill: "forwards" });
+			kids.forEach((k) => k.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR * 0.4, easing: EASE, fill: "forwards" }));
+			panel
+				.animate([box(target, R), box(back, R)], { duration: DUR * 0.8, easing: EASE, fill: "forwards" })
+				.finished.then(finish, finish);
+		};
+		const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") shut(); };
+		window.addEventListener("keydown", onKey);
+		overlay.addEventListener("click", (e) => { if (e.target === overlay) shut(); });
+		close.addEventListener("click", shut);
+		close.focus({ preventScroll: true });
+	}
+
+	// a shared link (/craft#title) opens that card
+	function openFromHash() {
+		const slug = decodeURIComponent(location.hash.slice(1));
+		if (!slug) return;
+		if (slug === "ghost") {
+			const g = document.querySelector<HTMLElement>(".craft-ghost-link");
+			if (!g) return;
+			let tries = 0;                                               // (the Ghost popup is a React island: wait until it is ready)
+			const go = () => {
+				if ((window as any).__ghostModalReady) window.dispatchEvent(new CustomEvent("open-ghost", { detail: { rect: g.closest(".craft-card")!.getBoundingClientRect() } }));
+				else if (tries++ < 40) setTimeout(go, 150);
+			};
+			go();
+			return;
+		}
+		const card = Array.from(document.querySelectorAll<HTMLElement>(".craft-card:not(:has(.craft-ghost-link))")).find((c) => slugOf(c) === slug || titleSlug(c) === slug);   // (an old title link still works)
+		if (card) { card.scrollIntoView({ block: "center" }); openCard(card); }
+	}
+	setTimeout(openFromHash, 300);
+	document.addEventListener("astro:page-load", () => setTimeout(openFromHash, 300));
+
+	document.addEventListener("click", (e) => {
+		const t = e.target as HTMLElement;
+		const ghost = t.closest?.(".craft-ghost-link");
+		if (ghost) {
+			const rect = ghost.closest(".craft-card")!.getBoundingClientRect();
+			window.dispatchEvent(new CustomEvent("open-ghost", { detail: { rect } }));
+			return;
+		}
+		const card = t.closest?.<HTMLElement>(".craft-card");
+		if (card) openCard(card);
+	});
+	document.addEventListener("keydown", (e) => {
+		const card = (e.target as HTMLElement).closest?.<HTMLElement>(".craft-card[tabindex]");
+		if (card && card === e.target && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openCard(card); }
+	});
+	document.addEventListener("astro:page-load", () => {
+		document.querySelectorAll<HTMLElement>(".craft-card:not(:has(.craft-ghost-link))").forEach((c) => {
+			c.tabIndex = 0;
+			c.setAttribute("role", "button");
+		});
+	});
+
+	import { play } from "cuelume";
+	import { attachShareMenu } from "../utils/shareMenu";
+
+	// Masonry that reads horizontally: cards go in order, each into the shortest column (so the first row is left to right, then it continues
+	// down). The cards stay where they are in the page (no DOM moves, the Ghost island is untouched): each one is only positioned.
+	function layoutMasonry() {
+		const box = document.querySelector<HTMLElement>(".craft-masonry");
+		if (!box) return;
+		const GAP = 12;
+		const w = box.clientWidth;
+		const n = innerWidth <= 700 ? 1 : innerWidth <= 1100 ? 2 : 3;      // the same breakpoints as the CSS columns
+		const colW = (w - GAP * (n - 1)) / n;
+		// whole pixels only: a card on a fractional pixel leaves a hairline of the white media background beside the image
+		const edge = (k: number) => Math.round(k * (colW + GAP));          // where column k starts
+		const width = (k: number) => edge(k + 1) - GAP - edge(k);          // and how wide it is
+		const heights = new Array(n).fill(0);
+		box.classList.add("is-laid");
+		box.querySelectorAll<HTMLElement>(":scope > .craft-card").forEach((c) => {
+			if (c.hidden) return;
+			const col = heights.indexOf(Math.min(...heights));
+			c.style.width = width(col) + "px";
+			c.style.transform = `translate(${edge(col)}px, ${heights[col]}px)`;
+			heights[col] += c.offsetHeight + GAP;
+		});
+		box.style.height = Math.max(0, ...heights) - GAP + "px";
+	}
+	let laidOut = 0;
+	const relayout = () => { cancelAnimationFrame(laidOut); laidOut = requestAnimationFrame(layoutMasonry); };
+	window.addEventListener("resize", relayout);
+	window.addEventListener("craft-relayout", relayout);
+	document.fonts?.ready.then(relayout);
+	document.querySelectorAll(".craft-masonry img").forEach((img) => img.addEventListener("load", relayout));
+	document.querySelectorAll(".craft-masonry video").forEach((v) => v.addEventListener("loadedmetadata", relayout));
+	window.addEventListener("load", () => { relayout(); setTimeout(relayout, 800); });                  // (the Hosty card hydrates a little after the page)
+	if ("ResizeObserver" in window) {
+		const ro = new ResizeObserver(relayout);
+		document.querySelectorAll(".craft-masonry > .craft-card").forEach((c) => ro.observe(c));
+	}
+	relayout();
+	document.addEventListener("astro:page-load", relayout);
+
 	function initCraftFilter() {
 		const toggle = document.getElementById("craft-filter-toggle");
 		const panel = document.getElementById("craft-filter-panel");
@@ -178,6 +517,7 @@ const items = Object.entries(files)
 				const on = active.has(chip.dataset.tag || "");
 				chip.setAttribute("aria-pressed", String(on));
 			});
+			window.dispatchEvent(new Event("craft-relayout"));
 			panel.classList.toggle("has-active", active.size > 0);
 			count.textContent = active.size ? `(${active.size})` : "";
 		};
@@ -186,6 +526,7 @@ const items = Object.entries(files)
 			const open = panel.hasAttribute("hidden");
 			panel.toggleAttribute("hidden", !open);
 			toggle.setAttribute("aria-expanded", String(open));
+			play("select", { emphasis: "subtle" });                  // the filter button opens / closes the panel
 		});
 
 		chips.forEach((chip) =>
@@ -193,17 +534,63 @@ const items = Object.entries(files)
 				const tag = chip.dataset.tag || "";
 				active.has(tag) ? active.delete(tag) : active.add(tag);
 				apply();
+				play("select");                                          // a chip switched on / off
 			}),
 		);
 	}
 	document.addEventListener("astro:page-load", initCraftFilter);
 </script>
 
+<style is:global>
+	/* two whites in light mode: the outer bento (card / popup panel) is a light grey (a hair warm, so it does not read blue next to the cream page), the media inside it is pure white */
+	:root { --craft-outer: var(--bg-surface); --craft-white-media: #FFFFFF; --craft-ink: var(--text-primary); --craft-ink-2: var(--text-secondary); --craft-line: var(--border-subtle); --craft-title-size: 22px; --craft-title-weight: 400; --craft-title-ls: 0.02em; --craft-desc-size: 14px; --craft-desc-weight: 300; --craft-desc-lh: 1.45; }   /* the media (image area) is white in both themes; the outer bento follows the theme (a light grey in light mode) */
+	[data-theme="light"] { --craft-outer: #F1F1EF; }
+	/* the header is as wide as one column of the 3-column grid: (window - 20px sides x2 - 12px gaps x2) / 3. Craft only (this stylesheet leaves with the page). */
+	@media (min-width: 1101px) { :root { --header-width: max(460px, calc((100vw - 64px) / 3)); } }
+	.craft-pop { position: fixed; inset: 0; z-index: 30000; background: rgba(20, 20, 18, 0.55); display: grid; place-items: center; padding: clamp(12px, 3vw, 32px); }
+	.craft-pop-panel { position: fixed; left: 0; top: 0; width: fit-content; box-sizing: border-box; padding: 15px; border-radius: 8px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.06); }
+	/* same surface as .craft-card (the Ghost popup uses this class too) */
+	.craft-pop-panel, .craft-pop-surface { background: var(--bg-surface); border: 1px solid var(--border-subtle); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.06); }
+	.craft-pop-panel, .craft-pop-surface { background: var(--craft-outer); }
+	.craft-pop-media { background: var(--craft-white-media); }
+	/* while a card's popup is open its place in the grid shows a dummy UI (the card's own content is hidden but still holds its size) */
+	.craft-card.is-popped { position: relative; }
+	.craft-card.is-popped > *:not(.craft-card-dummy) { visibility: hidden; }
+	.craft-card-dummy { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+	.craft-card-dummy .cd-block { position: absolute; background: var(--border-subtle); }
+	.craft-card-dummy .cd-media { background: color-mix(in srgb, var(--border-subtle) 55%, transparent); }
+	.craft-card-dummy .cd-bar { filter: brightness(0.92); }
+	.craft-card-dummy .cd-title { filter: brightness(0.8); }
+	.craft-pop-media { border-radius: 3px; overflow: hidden; background: var(--bg-primary); line-height: 0; }
+	.craft-pop-media img { display: block; width: 100%; height: auto; }
+	.craft-pop-tabs { position: relative; z-index: 1; display: flex; gap: 4px; justify-content: center; overflow-x: auto; padding: 8px; line-height: 1.2; background: var(--craft-white-media); }   /* the media's white runs on under the video */
+	.craft-pop-tabs button.tab { flex: none; border: 0; border-radius: 0; padding: 7px 11px; background: transparent; color: #5b5b57; font: 500 11px/1 "Google Sans", var(--font-sans), sans-serif; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+	.craft-pop-tabs button.tab:hover { color: #1a1a1a; }
+	.craft-pop-tabs button.tab[aria-pressed="true"] { background: #3b9bff; color: #fff; }
+	.craft-pop-tabs .mute { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; background: transparent; color: #5b5b57; cursor: pointer; }
+	.craft-pop-tabs .mute:hover { color: #1a1a1a; }
+	.craft-pop-tabs .mute svg { display: block; }
+	.craft-pop-media video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; transform: scale(1.116); }   /* the clips' black frame, cropped off */
+	.craft-pop-body { padding: 15px 0 0; display: flex; flex-direction: column; gap: 4px; }   /* tight between the title and the description; the tags row gets its own space below */
+	.craft-pop-body > .craft-pop-meta { margin-top: 20px; }   /* + the 4px gap = 24px between the description and the tags */
+	.craft-pop-title { margin: 0; font-family: "Google Sans", var(--font-sans), sans-serif; font-size: var(--craft-title-size); font-weight: var(--craft-title-weight); letter-spacing: var(--craft-title-ls); line-height: 1.2; color: var(--craft-ink); text-transform: capitalize; }
+	.craft-pop-desc { margin: 0; font-family: "Google Sans", var(--font-sans), sans-serif; font-size: var(--craft-desc-size); font-weight: var(--craft-desc-weight); line-height: var(--craft-desc-lh); color: var(--craft-ink-2); max-width: 560px; }
+	.craft-pop-head { display: flex; align-items: center; justify-content: flex-start; gap: 12px; }   /* the button sits right next to the title */
+	.craft-pop-close svg, .craft-pop-share svg { display: block; }
+	.craft-pop-share svg { transform: translateY(0.5px); }
+	.craft-pop-open { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 0; width: 26px; height: 26px; justify-content: center; background: var(--craft-ink); color: var(--craft-outer); font: 400 13px/1.2 "Google Sans", var(--font-sans), sans-serif; text-decoration: none; border-radius: 0; }
+	.craft-pop-open .arrow-svg { margin: 0; width: 13px; height: 13px; stroke-width: 1.3; }
+	.craft-pop-open:hover { opacity: 0.85; }
+	.craft-pop-share { position: absolute; top: 27px; right: 67px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.9); color: #1a1a1a; cursor: pointer; display: grid; place-items: center; padding: 0;  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.12); }
+	.craft-pop-close { position: absolute; top: 27px; right: 27px; width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.9); color: #1a1a1a; font-size: 13px; cursor: pointer;  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.12); }
+</style>
+
 <style>
+	.craft-card:not(:has(.craft-ghost-link)) { cursor: pointer; }
 	.craft-layout {
 		width: 100%;
 		box-sizing: border-box;
-		padding: 140px 48px 0;
+		padding: 140px 20px 0;
 		background: var(--bg-primary);
 		min-height: 100vh;
 	}
@@ -224,17 +611,24 @@ const items = Object.entries(files)
 	}
 
 	.craft-header {
-		max-width: 860px;
+		max-width: 1000px;
 		margin-bottom: 40px;
 	}
 
 	.craft-title {
 		font-family: "Google Sans", sans-serif;
-		font-size: 48px;
-		font-weight: 450;
-		line-height: 1.05;
+		font-size: 30px;
+		font-weight: 350;
+		letter-spacing: -0.02em;
+		line-height: 1.04;
 		color: var(--text-primary);
-		margin: 0 0 24px 0;
+		margin: 0;
+	}
+
+	.craft-title { text-wrap: balance; }
+	/* on a wide screen the sentence breaks in two clean lines, after "builds,"; on a narrow one it just wraps (balanced) */
+	@media (min-width: 1000px) {
+		.craft-title-line { display: block; }
 	}
 
 	.craft-intro {
@@ -285,8 +679,8 @@ const items = Object.entries(files)
 	}
 
 	.craft-filter-chip {
-		font-family: var(--font-mono);
-		font-size: 11px;
+		font-family: "Google Sans", var(--font-sans), sans-serif;
+		font-size: 13px;
 		color: #1a1a1a;
 		background: var(--chip);
 		border: none;
@@ -305,11 +699,16 @@ const items = Object.entries(files)
 		color: #ffffff;
 	}
 
+	.craft-ghost-link { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+	.craft-ghost-media { background: #fbfaf6; }
 	.craft-card[hidden] {
 		display: none;
 	}
 
 	/* Masonry: CSS columns keep each image at its natural aspect ratio */
+	/* with JS the cards are placed by script (craft-masonry.is-laid): they read left to right, then down. CSS columns are the no-JS fallback. */
+	.craft-masonry.is-laid { column-count: auto; position: relative; }
+	.craft-masonry.is-laid > .craft-card { position: absolute; top: 0; left: 0; margin: 0; box-sizing: border-box; }   /* border-box: the width set by the script is the whole card, border and padding included, so a column is exactly as wide as the header */
 	.craft-masonry {
 		column-count: 3;
 		column-gap: 12px;
@@ -320,9 +719,9 @@ const items = Object.entries(files)
 		break-inside: avoid;
 		margin: 0 0 12px;
 		padding: 6px;
-		background: var(--bg-surface);
-		border: 1px solid var(--border-subtle);
-		border-radius: 14px 14px 0 0;
+		background: var(--craft-outer);
+		border: 1px solid var(--craft-line);
+		border-radius: 0;
 		box-shadow:
 			0 1px 2px rgba(0, 0, 0, 0.04),
 			0 6px 20px rgba(0, 0, 0, 0.06);
@@ -332,10 +731,6 @@ const items = Object.entries(files)
 			box-shadow 0.25s ease;
 	}
 
-	:global([data-theme="light"]) .craft-card,
-	:global([data-theme="light"]) .craft-media {
-		background: color-mix(in srgb, var(--bg-primary) 12%, #ffffff);
-	}
 
 	.craft-card:hover {
 		border-color: var(--border-focus);
@@ -345,43 +740,61 @@ const items = Object.entries(files)
 	}
 
 	.craft-media {
-		border-radius: 9px;
+		border-radius: 0;
 		overflow: hidden;
-		background: var(--bg-primary);
+		background: var(--craft-white-media);
 		line-height: 0;
 	}
 
+	/* the clips carry a black frame (64px each side, 36px top and bottom of 1280 x 720): scaled up by 1.116 (1280/1152 plus a couple of pixels, because the edge of the picture is a blend with the black) inside the media, the frame is cropped off */
+	.craft-media :global(video) { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; transform: scale(1.116); transform-origin: center; }
+	/* a cropped card video: the frame is 1280 x 720 and only the box (--x, --y, --w, --h) shows; the video is placed so that box fills the media */
+	.craft-media--crop { position: relative; height: 0; padding-bottom: calc(var(--h) / var(--w) * 100%); overflow: hidden; }   /* (the height comes from padding, which every browser resolves, so the card can never collapse) */
+	.craft-media--crop :global(video) {
+		position: absolute;
+		max-width: none;
+		width: calc(1280 / var(--w) * 100%);
+		height: auto;
+		aspect-ratio: 16 / 9;
+		left: calc(var(--x) / var(--w) * -100%);
+		top: calc(var(--y) / var(--h) * -100%);
+		transform: none;
+	}
 	.craft-media :global(img) {
 		display: block;
-		width: 100%;
+		width: calc(100% + 1px);   /* 1px overscan (cut off by the media's overflow: hidden): no hairline of the white backdrop at the image's edge */
+		max-width: none;
 		height: auto;
 	}
 
 	.craft-body {
-		padding: 10px 6px 6px;
+		padding: 6px 0 0;   /* no side or bottom padding of its own: the card's 6px around the image is the text's margin too */
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 3px;   /* tight between the title and the description; the tags get their own space below */
 	}
 
 	.craft-card-title {
 		margin: 0;
 		font-family: "Google Sans", var(--font-sans), sans-serif;
-		font-size: 15px;
-		font-weight: 400;
-		color: var(--text-primary);
+		font-size: var(--craft-title-size);
+		font-weight: var(--craft-title-weight);
+		letter-spacing: var(--craft-title-ls);
+		line-height: 1.2;
+		color: var(--craft-ink);
 		text-transform: capitalize;
 	}
 
 	.craft-card-desc {
 		margin: 0;
 		font-family: "Google Sans", var(--font-sans), sans-serif;
-		font-size: 13px;
-		font-weight: 300;
-		line-height: 1.4;
-		color: var(--text-secondary);
+		font-size: var(--craft-desc-size);
+		font-weight: var(--craft-desc-weight);
+		line-height: var(--craft-desc-lh);
+		color: var(--craft-ink-2);
 	}
 
+	.craft-body > .craft-meta { margin-top: 21px; }   /* + the 3px gap = 24px */
 	.craft-meta {
 		display: flex;
 		flex-wrap: wrap;
@@ -400,11 +813,19 @@ const items = Object.entries(files)
 	.craft-date {
 		font-family: var(--font-sans);
 		font-size: 11px;
-		color: var(--text-secondary);
+		color: var(--craft-ink-2);
 	}
 
+	/* the layout has 20px side padding, but the footer only breaks out of 20px by default, which left it inset with odd side margins */
+	.craft-layout :global(.site-footer) {
+		width: calc(100% + 40px) !important;
+		margin-left: -20px !important;
+		margin-right: -20px !important;
+	}
 	.game-bottom-wrapper {
-		width: 100%;
+		width: calc(100% + 40px);
+		margin-left: -20px;
+		margin-right: -20px;
 	}
 
 	@media (max-width: 1100px) {
@@ -420,15 +841,28 @@ const items = Object.entries(files)
 		.craft-layout {
 			padding: 110px 20px 0;
 		}
+		.craft-layout :global(.site-footer) {
+			width: calc(100% + 40px) !important;
+			margin-left: -20px !important;
+			margin-right: -20px !important;
+		}
+		.game-bottom-wrapper {
+			width: calc(100% + 40px);
+			margin-left: -20px;
+			margin-right: -20px;
+		}
 		.craft-masonry {
 			column-count: 1;
 		}
 		.craft-filter-panel {
-			grid-template-columns: repeat(2, 1fr);
+			grid-template-columns: repeat(3, 1fr);
 			gap: 10px;
 		}
+		.craft-filter-chip {
+			padding: 0 4px;
+		}
 		.craft-title {
-			font-size: 36px;
+			font-size: 32px;
 		}
 	}
 </style>

@@ -96,7 +96,7 @@ import { FaLinkedin, FaGithub, FaInstagram, FaXTwitter } from "react-icons/fa6";
 </footer>
 
 <script>
-    import { playSound } from "../utils/sounds";
+    import { play } from "cuelume";
 
     document.addEventListener("astro:page-load", () => {
         // Clipboard Copy Logic + Green State + ASCII Shockwave Reaction
@@ -116,7 +116,7 @@ import { FaLinkedin, FaGithub, FaInstagram, FaXTwitter } from "react-icons/fa6";
                     navigator.clipboard.writeText(text).then(() => {
                         if (btnTextSpan) btnTextSpan.textContent = "copied!";
                         btn.classList.add("copied");
-                        playSound.copySpark();
+                        play("success");
 
                         // Trigger ASCII canvas shockwave ripple at click location
                         const container = document.querySelector(

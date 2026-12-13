@@ -2,6 +2,7 @@
 interface Props {
 	title: string;
 	description?: string;
+	homeDescription?: string;   // with **bold** phrases; shown instead of `description` when given
 	tags?: string[];
 	href: string;
 	categories?: string[];
@@ -12,6 +13,7 @@ interface Props {
 const {
 	title,
 	description,
+	homeDescription,
 	tags = [],
 	href,
 	categories = [],
@@ -19,6 +21,9 @@ const {
 	meta = {},
 } = Astro.props;
 
+// "**x**" -> <strong>x</strong> (the text is escaped first)
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const descHtml = homeDescription ? esc(homeDescription).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>") : "";
 const metaEntries = Object.entries(meta).slice(0, 6);
 const isGif = image?.endsWith(".gif");
 ---
@@ -55,7 +60,9 @@ const isGif = image?.endsWith(".gif");
 
 		<div class="works-list-row__right">
 			{
-				description && (
+				descHtml ? (
+					<p class="works-list-row__description" set:html={descHtml} />
+				) : description && (
 					<p class="works-list-row__description">{description}</p>
 				)
 			}
@@ -97,10 +104,22 @@ const isGif = image?.endsWith(".gif");
 				</div>
 			</div>
 		</div>
+
+		{
+			homeDescription && image && (
+				<div class="works-list-row__home-img">
+					<div class="works-list-row__home-img-inner">
+						<img src={image} alt={title} loading="lazy" decoding="async" />
+					</div>
+				</div>
+			)
+		}
 	</a>
 </div>
 
 <style>
+	/* the home list's hero image under the description: only the home page shows it (see index.astro) */
+	.works-list-row__home-img { display: none; }
 	.works-list-row {
 		position: relative;
 		background: var(--bg-primary);

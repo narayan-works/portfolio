@@ -3,7 +3,6 @@
 // Lives at /works-list, standalone from index.astro — not wired into it yet.
 import Layout from "../layouts/Layout.astro";
 import SiteNav from "../components/SiteNav.astro";
-import ThemeToggle from "../components/ThemeToggle.astro";
 import Footer from "../components/Footer.astro";
 import WorksFilter from "../components/WorksFilter.astro";
 import WorksListRow from "../components/WorksListRow.astro";
@@ -30,7 +29,7 @@ const CATEGORIES: Record<string, string[]> = {
 	pointo: ["hardware-ux"],
 	"hey-clicky": ["web-ux"],
 	"prompt-nodes": ["web-ux"],
-	lab4c: ["web-ux"],
+	"lab-commons": ["web-ux"],
 	detour: ["mobile-ux"],
 	serendipidity: ["mobile-ux"],
 	piko: ["hardware-ux"],
@@ -46,7 +45,7 @@ const heroImages: Record<string, ImageMetadata> = {
 	pointo: pointoHero,
 	serendipidity: serendipityHero,
 	musibuddy: musibuddyHero,
-	lab4c: lab4cHero,
+	"lab-commons": lab4cHero,
 };
 
 const PROJECT_ORDER = [
@@ -54,7 +53,7 @@ const PROJECT_ORDER = [
 	"pointo",
 	"hey-clicky",
 	"prompt-nodes",
-	"lab4c",
+	"lab-commons",
 	"detour",
 	"serendipidity",
 	"piko",
@@ -202,11 +201,6 @@ const allProjects = (await getCollection("projects"))
 		</div>
 	</div>
 
-	<div class="toggle-floater">
-		<div class="sidebar-controls">
-			<ThemeToggle />
-		</div>
-	</div>
 </Layout>
 
 <style>

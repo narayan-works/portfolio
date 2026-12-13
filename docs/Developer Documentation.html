@@ -1169,6 +1169,7 @@
         <li><a href="#lenis">Lenis Smooth Scroll</a></li>
         <li><a href="#cursor">Custom Cursor</a></li>
         <li><a href="#theme">Theme System</a></li>
+        <li><a href="#sounds">Sounds (cuelume)</a></li>
         <li><a href="#typo-tooling">Dev Typography Tooling</a></li>
       </ul>
     </div>
@@ -1184,8 +1185,11 @@
         <li><a href="#index-astro">index.astro</a></li>
         <li><a href="#slug-astro">works/[...slug].astro</a></li>
         <li><a href="#elsewhere-astro">craft.astro</a></li>
+        <li><a href="#craft-share">Share menu &amp; per-card pages</a></li>
+        <li><a href="#hosty">Hosty popup</a></li>
         <li><a href="#font-astro">font.astro</a></li>
         <li><a href="#404-astro">404.astro</a></li>
+        <li><a href="#ghost3d">3D Ghost Avatar</a></li>
       </ul>
     </div>
     <!-- Components -->
@@ -1322,11 +1326,13 @@
           &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── ProjectLayout.astro <span class="tree-dim"># Case-study shell: sidebar meta panel + article content</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;├── <span class="tree-folder">pages/</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── index.astro <span class="tree-dim"># Homepage — hero/bio + curated works grid (2348 lines)</span><br />
-          &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── craft.astro <span class="tree-dim"># formerly archive.astro; projects offline, /archive redirects here</span><br />
+          &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── craft.astro <span class="tree-dim"># formerly archive.astro; /archive redirects here. Cards come from utils/craftItems.ts</span><br />
+          &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="tree-folder">craft/</span> <span class="tree-dim"># [id].astro (a share page per card) and og/[id].jpg.ts (its preview picture)</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── font.astro <span class="tree-dim"># Internal typography playground/exporter</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── 404.astro <span class="tree-dim"># Standalone error page (does not use Layout.astro)</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="tree-folder">works/</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── [...slug].astro <span class="tree-dim"># getStaticPaths() builds all 17 project routes</span><br />
+          &nbsp;&nbsp;&nbsp;&nbsp;├── <span class="tree-folder">utils/</span> <span class="tree-dim"># craftItems.ts (craft card data), shareMenu.ts (the gooey share button), sounds.ts</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;└── <span class="tree-folder">styles/</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── global.css <span class="tree-dim"># Design tokens, base rules, dark/light theme overrides</span><br />
           &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── typography-inspector-overrides.css <span class="tree-dim"># Dev-generated overrides file, currently empty/header-only</span><br />
@@ -1385,7 +1391,7 @@ export const collections = { projects };</code></pre>
             <tr><td><code>pointo</code></td><td>Pointobot</td><td>embodied[work in progess]</td><td>6</td><td>large</td><td>Home #1</td></tr>
             <tr><td><code>dot-threads</code></td><td>Dot Threads</td><td>web-ux</td><td>1</td><td>medium</td><td>Home #2</td></tr>
             <tr><td><code>prompt-nodes</code></td><td>Prompt Nodes</td><td>web-ux</td><td>2</td><td>—</td><td>Home #3</td></tr>
-            <tr><td><code>lab4c</code></td><td>Lab for Cybernetics</td><td>thinking</td><td>9</td><td>medium</td><td>Home #4</td></tr>
+            <tr><td><code>lab-commons</code></td><td>Lab Commons</td><td>thinking</td><td>9</td><td>medium</td><td>Home #4</td></tr>
             <tr><td><code>detour</code></td><td>Detour</td><td>mobile-ux</td><td>3</td><td>tall</td><td>Home #5</td></tr>
             <tr><td><code>piko</code></td><td>Piko</td><td>embodied</td><td>5</td><td>large</td><td>Home #6</td></tr>
             <tr><td><code>serendipidity</code></td><td>Serendipity</td><td>mobile-ux</td><td>4</td><td>—</td><td>Home #7</td></tr>
@@ -1414,7 +1420,7 @@ export const collections = { projects };</code></pre>
         </p>
         <pre><code>export async function getStaticPaths() {
   const HOME_ORDER = [
-    "pointo", "dot-threads", "prompt-nodes", "lab4c", "detour", "piko", "serendipidity",
+    "pointo", "dot-threads", "prompt-nodes", "lab-commons", "detour", "piko", "serendipidity",
   ];
   const allProjects = await getCollection("projects");
 
@@ -1467,13 +1473,13 @@ export const collections = { projects };</code></pre>
             <tr>
               <td>Actually-rendered homepage cards</td>
               <td><code>index.astro</code> template (7 hardcoded, non-looped <code>&lt;HomeProjectCard&gt;</code> blocks)</td>
-              <td><code>pointo, dot-threads, prompt-nodes, lab4c, detour, serendipidity, piko</code> (7)</td>
+              <td><code>pointo, dot-threads, prompt-nodes, lab-commons, detour, serendipidity, piko</code> (7)</td>
               <td>The actual visual sequence on the homepage. Order here is <strong>independent of the <code>order</code> frontmatter field</strong> — reordering requires manually moving the JSX blocks.</td>
             </tr>
             <tr>
               <td><code>HOME_ORDER</code></td>
               <td><code>works/[...slug].astro</code></td>
-              <td><code>pointo, dot-threads, prompt-nodes, lab4c, detour, piko, serendipidity</code> (7)</td>
+              <td><code>pointo, dot-threads, prompt-nodes, lab-commons, detour, piko, serendipidity</code> (7)</td>
               <td>Drives the "next project" circular rotation. Matches the rendered card set above (good), but is a fully separate, hand-maintained copy of the same sequence.</td>
             </tr>
           </tbody>
@@ -1752,6 +1758,8 @@ import { Image } from "astro:assets";
           <tbody>
             <tr><td>Bio toggle &amp; nav interception</td><td>Manual height-animates the bio expand/collapse (measures <code>scrollHeight</code>, forces reflow, animates); intercepts About/Home nav-link clicks to expand/collapse and scroll via Lenis; auto-collapses the bio if the user scrolls into the works section, compensating scroll position via a temporary <code>scrollBehavior/overflowAnchor</code> override to avoid a visual jump; syncs a "dynamic bio text color" to the active category filter via a duplicated <code>FILTER_COLORS</code> map and a <code>works-filter-change</code> CustomEvent listener.</td></tr>
             <tr><td><code>setupWorksGridFilter()</code></td><td>The actual card show/hide/reorder engine for category filtering (see <a href="#c-worksfilter">WorksFilter</a> — that component only dispatches the event; this script does the real work). Reorders the DOM so matching cards come first, applies a <code>.sneak-peek</code> (partially visible teaser) to the first non-matching card and <code>.collapsed</code> to the rest, with a <code>#see-more-btn</code> to reveal everything with a staggered 75ms-per-card delay.</td></tr>
+            <tr><td>/debug (bubble shape editor)</td><td><code>pages/debug.astro</code>, a standalone page (no site layout, <code>noindex</code>, filtered out of the sitemap in <code>astro.config.mjs</code>). A Figma-style editor for the scroll rail's hover bubble: the shape is drawn enlarged with draggable anchors, Bezier handles and per-corner radius handles, plus numeric fields for every point and radius, the label text and width, a mirror toggle, 1× previews on dark and cream, and the path as the code ScrollRail.astro uses ("Copy code") or as JSON ("Copy JSON"). Edits are saved in localStorage; Reset goes back to the shape ScrollRail draws now. It does not change ScrollRail itself: the chosen numbers have to be copied across.</td></tr>
+            <tr><td>ScrollRail (global scrollbar)</td><td><code>components/ScrollRail.astro</code>, rendered by <code>Layout.astro</code>; the script re-binds to each page's rail on <code>astro:page-load</code> (a once-only script would keep pointing at the discarded rail after a view transition). A capsule on the right edge (off-white on the dark theme, dark on the light theme, so it never blends into the page; colours are the <code>--rail-*</code> vars) that replaces the browser scrollbar (hidden in <code>global.css</code> with <code>scrollbar-width: none</code>). <strong>No sections:</strong> a groove with a grey dot that slides with <code>scrollY</code> (drag it, or click the groove to jump). <strong>Sections</strong> (case studies: the same <code>.toc-link[data-target]</code> sections as the table of contents; home: the visible <code>.works-list-row</code> rows, or on mobile the <code>.project-card-wrapper</code> cards, re-read on every update so the work filter is followed): one dot per section, the section nearest the middle of the window is the taller grey pill, click a dot: on home it scrolls to that project and expands its row in place with the row's own <code>works-list-row--expanded</code> state (it does not navigate to the case study; it closes on a press elsewhere, on hovering another row, or Escape), on a case study it scrolls to the section; hovering a dot shows a small bubble with the section's name to the left of the rail. Scrolls through <code>window.lenis</code>. It hides itself when the page does not scroll. The older homepage rail (<code>.projects-nav</code>) was removed in a879d08; this is separate and page-wide.</td></tr>
             <tr><td>Project scroll-dot indicator + Lenis friction</td><td>Builds a floating dot-navigation rail entirely via JS (empty container in markup); computes a continuous "active index" the same way <code>ProjectLayout</code>'s TOC does; separately, an <code>IntersectionObserver</code>-driven "friction" effect temporarily lowers <code>window.lenis.options.wheelMultiplier</code> (down to 0.25×) as a card nears the viewport center, simulating scroll-snap without actual CSS scroll-snap.</td></tr>
             <tr><td>Bio ghost mascot (<code>#bio-ghost-walker</code>)</td><td>Draggable, autonomously-floating ghost sprite replacing the nav logo on this page only — see the dedicated callout below.</td></tr>
           </tbody>
@@ -1774,6 +1782,8 @@ import { Image } from "astro:assets";
         </table>
         <h4>Click-and-hold to drag</h4>
         <p>Pointer Events (<code>setPointerCapture</code>), not mouse events. On <code>pointerdown</code> the RAF loop is cancelled and the frame set swaps to <code>sad 1/2/3.png</code>; <code>pointermove</code> drives the position directly (clamped to the same hero-divider bound); on release it swaps back to the happy frames and resumes the wander loop from exactly the drop point (no snap-back). Deliberately <strong>does not</strong> call <code>e.preventDefault()</code> on <code>pointerdown</code> — doing so suppresses the browser's synthetic <code>mousemove</code> events for the whole gesture, which was freezing the site's <a href="#c-cursor">CustomCursor</a> overlay at the press position during a drag. <code>draggable="false"</code> + <code>user-select:none</code> handle the native-image-drag/text-selection prevention that <code>preventDefault()</code> was otherwise being used for.</p>
+              <h4>Works list on phones, and row spacing</h4>
+        <p>At 768px and below the stacked card deck is hidden and the page shows the same <code>works-list-rows</code> list as desktop, <strong>every row open</strong> (the "All" filter included: <code>data-open-all</code> is set whenever the filter is not "all" or the window is 768px or less). At 640px and below each row is one column (title, description, hero image). Each row has 10px between the divider line and the title and 20px between the hero image (or the text) and the divider under it. The header divider line is hidden on phones, and the scroll rail is hidden at 768px and below on every page.</p>
       </section>
 
       <section id="slug-astro">
@@ -1782,22 +1792,46 @@ import { Image } from "astro:assets";
       </section>
 
       <section id="elsewhere-astro">
-        <h2>craft.astro <span class="badge badge-live">Craft (formerly Archive)</span></h2>
-        <p><strong>Update:</strong> this page was renamed from <code>archive.astro</code> (<code>/archive</code> now redirects to <code>/craft</code> via <code>astro.config.mjs</code>). Its former projects (<code>musibuddy</code>, <code>notionify</code>, <code>working-living-innovating</code>, <code>skywalk-sanctuary</code>) are kept in an <code>offlineSlugs</code> array and not listed; <code>craftSlugs</code> is empty, and the page is now a masonry gallery (CSS columns, 3/2/1 cols) auto-built via <code>import.meta.glob</code> from every image in <code>src/assets/projects/craft/</code>; optional per-file title/description/tags/date go in the <code>meta</code> map at the top of <code>craft.astro</code>. MDX files and <code>/works/&lt;slug&gt;</code> pages are untouched. Hero GIFs for musibuddy/notionify now live in <code>src/assets/projects/craft/</code>. The code sample below is the pre-rename logic.</p>
-        <p><strong>286 lines.</strong> A full-width, 3-column bento grid showcasing exactly three "side quest" projects, styled with solid category-colored card backgrounds rather than the homepage's gradient-on-hover treatment.</p>
-        <h4>Data logic</h4>
-        <pre><code>const elsewhereSlugs = ["musibuddy", "working-living-innovating", "skywalk-sanctuary"];
-const allProjects = await getCollection("projects");
-const elsewhereProjects = allProjects
-	.filter((p) => elsewhereSlugs.includes(p.slug))
-	.sort((a, b) => elsewhereSlugs.indexOf(a.slug) - elsewhereSlugs.indexOf(b.slug));
-
-// hardcoded per-project visual tuning, independent of global.css category tokens
-const categoryColors = { musibuddy: "#0d8ce9", "working-living-innovating": "#258835", "skywalk-sanctuary": "#258835" };
-const imageScales = { musibuddy: 1.45 }; // "MusiBuddy needs to be scaled up"</code></pre>
-        <p>Uses <code>Layout</code> with <code>fullWidth={true}</code> and <code>&lt;HomeNavigation transition:persist /&gt;</code> — the <strong>only</strong> use of Astro's <code>transition:persist</code> directive found in the codebase, meaning this specific nav DOM node (and any live state) survives across view transitions rather than being torn down/recreated like everywhere else.</p>
-        <p>Cards are sharp-cornered by default (<code>border-radius: 0</code>, explicit comment "Bento cards without round corners"), rounding to 12px only on hover along with a <code>translateY(-4px)</code> lift — a deliberate "sharp until you touch it" interaction.</p>
+        <h2>craft.astro <span class="badge badge-live">Craft</span></h2>
+        <p>The craft page (<code>/craft</code>, formerly <code>archive.astro</code>; <code>/archive</code> redirects here) is a single masonry of cards: interaction ideas and builds, added as they are made, alongside older physical and visual work. The page heading is the sentence "A space showcasing my interaction ideas and builds&hellip;" (the old "Craft" title is gone), broken in two lines on screens 1000px and wider.</p>
+        <h4>Where the data lives</h4>
+        <p><code>src/utils/craftItems.ts</code> is the single source for the cards. It globs every image in <code>src/assets/projects/craft/</code> and applies a <code>meta</code> map keyed by file name: <code>id</code> (the share link / <code>#hash</code>, pinned so it never changes), <code>title</code>, <code>description</code>, <code>tags</code>, <code>year</code>, plus optional <code>link</code> (shows the "Open project" arrow button in the popup), <code>videos</code> / <code>labels</code> / <code>cardClip</code> / <code>cardCrop</code> (a card that plays video clips), and <code>og</code> (a picture for shared-link previews). A key written <code>"file.gif#02"</code> reuses the same image as a second card. <code>hidden</code> lists images kept off the page (the files stay on disk). The module exports <code>items</code>, <code>allTags</code>, <code>tagColor</code>, <code>tagColors</code>, <code>groupYear</code>, and is used by both <code>craft.astro</code> and the share pages.</p>
+        <p><strong>Order:</strong> the Hosty card first (it has no image file and counts as 2026), then the <code>pinned</code> ids (Musi Buddy 01, 02, Notionify, Studio X), then newest year first, then by the number at the end of the title (<code>&hellip; - 01</code>, <code>&hellip; - 02</code>). Tags: AI, Brand, Form, Dev, Interaction, Motion, Visual Design, Illustrations (<em>Form</em> was "Design").</p>
+        <h4>Layout</h4>
+        <ul>
+          <li><strong>Masonry that reads left to right:</strong> <code>layoutMasonry()</code> positions each card (absolute, translate) into the shortest column, 1 / 2 / 3 columns at 700 / 1100px. Column widths are whole pixels and cards are <code>border-box</code>. Re-runs on resize, fonts, image and video load, <code>window.load</code> (+800ms, for the Hosty island) and a <code>ResizeObserver</code> on each card. It deliberately moves no DOM, because the Hosty card is a React island.</li>
+          <li>From 1101px the header's width equals one column (<code>--header-width</code>). Side padding is 20px on craft, about and case studies.</li>
+          <li>Cards are sharp-cornered; popups have an 8px radius. Two whites: the card surface follows the theme (<code>--craft-outer</code>), the media is always white (<code>--craft-white-media</code>). Title 22px / description 14px, shared by card and popup; the tags sit 24px under the description. The title letter-spacing is <code>--craft-title-ls</code>.</li>
+          <li>Scroll rail: one dot per year (<code>.craft-card[data-year]</code>).</li>
+        </ul>
+        <h4>Popups</h4>
+        <p>Clicking a card opens a popup that grows out of the card. The card's spot is filled with a grey placeholder (measured from the real card). Panel padding is 15px on all sides; there is no scrollbar: the image is sized to fit the window (<code>PAD</code> in <code>openCard</code>). The address bar shows <code>#id</code> while a popup is open, and <code>/craft#id</code> opens it directly. Share and close buttons sit 12px inside the image's top-right corner.</p>
+        <p><strong>Musi Buddy 01:</strong> the card loops only the Party On clip, cropped to the picture (<code>cardCrop</code>, a box of the 1280&times;720 frame; the media height comes from padding, not <code>aspect-ratio</code>). Its popup plays all six clips in order with a tab switcher inside the media frame and a sound button, starting on the clip the card shows. Card 02 is the hero GIF.</p>
       </section>
+
+      <section id="craft-share">
+        <h2>Share menu &amp; per-card pages <span class="badge badge-live">craft + Hosty</span></h2>
+        <p><code>src/utils/shareMenu.ts</code> (<code>attachShareMenu</code>) is used by every popup, including Hosty's. The share button splits into three circles, copy link, X and LinkedIn, drawn on a layer with an SVG "goo" filter so they melt apart. <strong>Press and drag up</strong>: they spread as far as the mouse has gone (<code>SPREAD</code>, 56px), icons show at 75%, and past that the circle in the mouse's direction goes grey; let go to pick it. Dragging back down folds them in. A plain click opens them all at once. The circles are white (the button's own colour); hover is a grey fill.</p>
+        <p><strong>Links:</strong> all three share <code>/craft/&lt;id&gt;/</code>, not the hash link, because X and LinkedIn ignore everything after <code>#</code>. <code>src/pages/craft/[id].astro</code> builds a tiny page per card (plus <code>ghost</code>) with its own <code>og:title</code>, <code>og:description</code> and <code>og:image</code>, and sends the visitor to <code>/craft#id</code>. <code>src/pages/craft/og/[id].jpg.ts</code> writes each card's preview JPG at build time (first frame of a GIF, 1200px wide, or the file named by <code>og</code>). Hosty has no still, so it uses the site default. The page can pre-fill the post text on X but not on LinkedIn; neither can post for the visitor.</p>
+      </section>
+
+      <section id="hosty">
+        <h2>Hosty (the header ghost's popup) <span class="badge badge-live">GhostPlay.tsx</span></h2>
+        <p>The craft card "Hosty" (formerly Ghost; the link id is still <code>ghost</code>) opens <code>GhostModal</code> in <code>behavior/GhostPlay.tsx</code>. The stage comes first, then the title, description, tags (Interaction, Dev, Motion, Form) and 2026, laid out like the other popups, with the same 15px padding and no scrolling (the content is zoomed down to fit the window if needed).</p>
+        <ul>
+          <li><strong>Stage:</strong> white background. A <em>notch</em> hangs from its top edge and says what Hosty is doing (<code>STATUS</code>: "hosty is sad &#128546;", "hosty says hi", "hosty is dizzy" after the loading spin, "pet hosty"&hellip;).</li>
+          <li><strong>Curious zone:</strong> a green glow, invisible until the cursor is inside it, centred on the eyes (<code>ZONE_R</code>). <code>GhostStage</code> now measures the curious distance from the eyes (not the canvas centre) when <code>lookAt</code> is on, so the circle and the behaviour agree. The smile only happens on the body (no hold radius).</li>
+          <li><strong>Buttons:</strong> Say hi! (hover = yes, click = wave), Don't click (hover = no, click = sad), Sleep, Loading (spinner icon; the spin is kept long enough to wind down to the dizzy eyes) and X-ray (wireframe via <code>XRay</code> from <code>ScopeViews.tsx</code>, restored when switched off). Resting on the body for 0.7s makes it giggle.</li>
+          <li><code>GhostStage</code> props added: <code>xray</code> and <code>captionBox</code> (a faint rectangle behind the "*sad noises*" caption; only the <em>header</em> ghost, <code>SiteGhost.tsx</code>, sets it).</li>
+        </ul>
+        <p>The behavior list that used to sit beside the stage is gone.</p>
+      </section>
+
+      <section id="sounds">
+        <h2>Sounds (cuelume) <span class="badge badge-live">Layout.astro</span></h2>
+        <p>Interaction sounds come from the <code>cuelume</code> package, bound in <code>Layout.astro</code> (<code>bind()</code>, plus a global click handler). Clicks play <code>tap</code>; opening a project page plays the <code>loading</code> cue after the tap (<code>TAP_MS</code>, never from the header links); filters and scroll-rail dots play <code>select</code>; copying plays <code>success</code>; the theme toggle uses <code>data-cuelume-toggle</code>. The older <code>utils/sounds.ts</code> <code>playSound</code> still serves the game, Sound Lab and the floating canvas. There is no sound on hover.</p>
+      </section>
+
 
       <section id="font-astro">
         <h2>font.astro <span class="badge badge-dev">Internal Tool</span></h2>
@@ -1819,6 +1853,82 @@ const imageScales = { musibuddy: 1.45 }; // "MusiBuddy needs to be scaled up"</c
           <div class="callout-title">No light/dark theme support</div>
           <div class="callout-body">There is no <code>[data-theme="light"]</code> override anywhere in this file's styles — the page's green-accented background looks the same regardless of the visitor's site-wide theme preference, since it never touches the theme system at all.</div>
         </div>
+      </section>
+
+      <section id="ghost3d">
+        <h2>3D Ghost Avatar <span class="badge badge-dev">Lab + unlisted page</span></h2>
+        <p><strong>Local only:</strong> <code>src/pages/avatar/</code>, <code>avatar.astro</code>, <code>debug.astro</code>, <code>debug/</code>, <code>experiments.astro</code> and the avatar components (<code>GhostAvatar</code>, <code>GhostAvatarPage</code>, <code>ClothAvatarPage</code>, <code>PebbleAvatarPage</code>, <code>GhostCloth</code>, <code>GhostPebble</code>, <code>pebble.ts</code>) are in <code>.gitignore</code>: they stay on the developer's machine and are not committed. The site itself does not import them. <code>ghost3d/lab/</code>, <code>ghost3d/behavior/</code> and <code>drape.json</code> are used by the header ghost and the craft card, so they stay in git.</p>
+        <p>A 3D version of the 2D ghost logo, built with React Three Fiber inside <code>src/components/ghost3d/</code>. The editor lives at <code>/avatar/cloth-lab</code>; the finished avatar is the unlisted, <code>noindex</code> page <code>/avatar/ghost</code> (<code>GhostAvatar.tsx</code>). Neither is linked from the site. Everything under <code>lab/</code> is the working code; <code>GhostCloth.tsx</code>, <code>GhostPebble.tsx</code> and the <code>/avatar?v=cloth|pebble</code> pages are earlier attempts that were left untouched.</p>
+
+        <h3>Design direction</h3>
+        <ul>
+          <li><strong>Feel, not a trace.</strong> The goal is a ghost that <em>feels inspired by the logo</em> and looks right from every angle. The logo outline is a guide, <strong>not</strong> the absolute rule. Early work tried to match the logo silhouette exactly; that was dropped once it fought the 3D form.</li>
+          <li><strong>What a ghost is:</strong> a cloth over a sphere-like head. One thin sheet, a clean smooth silhouette, a hem that ends in wavy lobes that are irregular but similar to each other.</li>
+          <li><strong>Few, right controls.</strong> The editor deliberately exposes only the knobs that change the character of the ghost (width, left sweep, length, number of ends, depth variation, spacing variation, lobe depth, cloth/hem flow, sheet thickness; eye size, gap, position, line weight, mouth, follow-cursor). No simulation tuning.</li>
+          <li><strong>Face is a glow on the head.</strong> The face belongs to a head sphere inside the sheet and is projected out through the cloth. When the ghost spins the face turns with it and trails slightly. From behind, the eyes show faintly through the cloth (ghosted at about 30% opacity).</li>
+          <li><strong>Outline:</strong> the thick <code>#190af8</code> logo outline should feel light, so weights run from none up to the logo's own stroke width, default <em>light</em>.</li>
+          <li><strong>Default face:</strong> eyes only (mouth off), size 1.26, gap 0.02, face x 0.082, face y 0.11, line weight 0.75. These are the values the owner signed off on, in <code>EYE_DEFAULTS</code> in <code>lab/eyes.ts</code>.</li>
+        </ul>
+
+        <h3>How we got here (and what failed)</h3>
+        <ol>
+          <li><strong>Free cloth simulation (XPBD).</strong> <code>lab/clothSim.ts</code> / <code>lab/dropSim.ts</code>: stretch, shear and bend constraints, sphere and floor collision, spatial-hash self-collision, a kinematic "hand" to grab the cloth (<code>/avatar/drop-lab</code>). It never held a clean logo silhouette: the sheet made a tent skirt, pleats splayed, and it crumpled until the bend compliance scale (which was far too soft) was fixed. Even fixed, it was not predictable enough to art-direct.</li>
+          <li><strong>Collider cage / narrow sheet.</strong> A hidden sphere-plus-bell collider and a narrower sheet were tried to guide the drape. Friction made the sheet crumple or slide sideways, and a narrow sheet slid off the head. Abandoned.</li>
+          <li><strong>Procedural drape (the answer).</strong> Stop simulating; generate the cloth deterministically as a surface of revolution. Smooth, stable, animatable, correct from every angle, and every property is a slider. <code>clothSim.ts</code> is now used only to supply the grid topology.</li>
+          <li><strong>Face rework.</strong> The face was first bound to cloth triangles, which tore and clipped. It was replaced with projection from a head sphere (below).</li>
+        </ol>
+
+        <h3>The procedural drape (<code>lab/drapeShape.ts</code>)</h3>
+        <ul>
+          <li>The sheet grid (<code>ClothSim.build</code>, circular, 110 res) is mapped to polar coordinates: <code>theta</code> = angle round the head, <code>rho</code> = distance from the crown. The outermost ring is snapped to <code>rho = 1</code> so the hem is one clean curve.</li>
+          <li>The body radius per height comes from the <strong>outer polygon of <code>ghost-trace.json</code></strong>, smoothed (480-point resample, 24 smoothing passes), inset by the average half-stroke, blurred (60 passes) and held at full width below the body. This is the module-level <code>prof</code>, built once.</li>
+          <li><code>ProceduralDrape.point(p, t, theta, s, out)</code> returns the surface point for any angle and depth. It is shared by <code>update()</code> (sheet vertices) and <code>hit()</code> (face projection) so they always agree.</li>
+          <li><strong>Lobes:</strong> <code>wave(th) = cos(n * (u + warp)) * amp</code>, normalised by its maximum. <em>Number of ends</em> is <code>n</code>; <em>spacing variation</em> warps the angle; <em>depth variation</em> modulates amplitude; a <em>seed</em> picks the phases (the "re-roll lobes" button). Defined all the way round the body so every angle has a finished hem.</li>
+          <li>Shaping details: a ring-density remap <code>s = rho - 0.45 sin(2 pi rho) / (2 pi)</code> (denser rings at crown and hem), a tiny rounded crown cap, a hem that falls slightly away from the body, and a gentle sway animation.</li>
+          <li><strong>Thickness:</strong> <code>lab/shell.ts</code> builds an outer / inner / rim shell. Keep thickness small but non-zero (default 0.006): at 0 the face decals break into shards. The inside of the skirt is shaded close to the outside so the hem reads as one sheet, not two.</li>
+          <li><strong>Known small flaw:</strong> a very slight peak at the very top of the crown, because the logo profile is already about 5% wide at its top. Three attempts to round it made things worse and were reverted; it was judged acceptable.</li>
+        </ul>
+
+        <h3>The face (<code>lab/eyes.ts</code>, <code>FaceRig</code>)</h3>
+        <ul>
+          <li><strong>Projection:</strong> each feature is sampled on a 15x15 grid in the face's flat tangent plane. Every grid sample is a direction from the head centre (<code>HEAD</code> in <code>drapeShape.ts</code>), pushed outward until it meets the cloth (<code>ProceduralDrape.hit()</code>: azimuth gives the sheet angle, bisection on elevation gives depth). Feature vertices are then bilinearly interpolated through those samples and lifted off the cloth along the normal.</li>
+          <li><strong>Head inertia:</strong> the head's facing angle trails the camera's spin with about a 0.22 s smoothing (<code>camLag</code> in <code>ClothLab.tsx</code>). Cursor following turns the head, not the eyes, with about 0.14 s smoothing. The "eyes follow cursor" checkbox toggles it (<code>gaze</code>).</li>
+          <li><strong>Ghosted eyes:</strong> a second mesh sharing the eye geometry, drawn with <code>depthFunc: GreaterDepth</code>, translucent. It only appears where cloth is in front of the eye.</li>
+          <li><strong>Even stroke:</strong> the ring's inner edge is the outer ellipse offset inward by exactly the stroke width (<code>insetEllipse</code>), not a smaller ellipse. A smaller ellipse is thicker at the sides than top and bottom.</li>
+          <li><strong>Gap between eyes</strong> (<code>spacing</code>) is the clear edge-to-edge gap, so changing eye size never changes it.</li>
+          <li><strong>Tried and removed:</strong> a per-frame screen-space correction that kept strokes exactly equal on screen despite the curved surface. It worked face-on but smeared the far eye near the silhouette, and was judged too complicated. Stroke width on the curve can look very slightly uneven; that is the curve of the head.</li>
+        </ul>
+
+        <h3>The outline (<code>Ghost3D.tsx</code>, <code>ScreenOutline</code>)</h3>
+        <ul>
+          <li>Screen-space jump flood: the cloth is rendered to a mask, a seed pass turns it into seed pixels, log2 flood passes find the nearest silhouette pixel, and a composite pass draws the band under the cloth. Width is a fraction of canvas height.</li>
+          <li><strong>Jagged outline fix:</strong> the mask is rendered at <code>SS = 2</code> times the screen resolution with 4x multisampling, and the composite divides the distance back down for a one-screen-pixel antialiased edge. This is shared code: <code>/avatar</code> gets it too. Cost is roughly 4x the outline-pass pixels; not yet tested on low-end or mobile.</li>
+        </ul>
+
+        <h3>Editor (<code>lab/ClothLab.tsx</code>)</h3>
+        <ul>
+          <li>Exports <code>ClothScene</code>, <code>CameraRig</code>, <code>DRAPE_DEFAULTS</code> and the types, which <code>GhostAvatar.tsx</code> reuses.</li>
+          <li><code>DRAPE_DEFAULTS</code> are the signed-off drape: lobes 5, lobe depth 1.4, left sweep 0.88, hem flow 0.64, depth variation 0.5, spacing variation 0.35, seed 3, thickness 0.006.</li>
+          <li>Buttons: pause, view presets (3/4, front, side, back, below), re-roll lobes, freeze drape (downloads the drape JSON), reset. View panel: background, outline weight, <strong>lock pitch</strong> (drag only spins the ghost; <code>?lockpitch=1</code>), logo overlay (<code>?overlay=0</code> hides it).</li>
+          <li>URL parameters: drape values use the prefix <code>d.</code> (e.g. <code>d.lobes=7</code>), eye values use <code>e.</code> (e.g. <code>e.size=1.5</code>).</li>
+        </ul>
+
+        <div class="callout warning">
+          <div class="callout-title">Gotchas</div>
+          <div class="callout-body">
+            <strong>Hot reload:</strong> after editing these files the page can show blank, partial or <code>NaN</code> geometry until a full reload.
+            <strong>Console:</strong> a "bounding sphere radius is NaN" warning appears a few times on load, before the first frame is ready; harmless so far, cause not tracked down.
+            <strong>Not wired in:</strong> <code>/avatar</code> itself still shows the earlier attempts; the new ghost is only at <code>/avatar/ghost</code> and the lab. <code>clothSim.ts</code>, <code>collider.ts</code> and <code>dropSim.ts</code> carry unused code from the simulation attempts.
+          </div>
+        </div>
+
+        <h3>Behaviors (<code>/avatar/behavior</code>, <code>behavior/</code>)</h3>
+        <p>A dev page for building the ghost's expressions one at a time (<code>Preview.tsx</code>; not part of the site). <code>GhostStage.tsx</code> draws the cloth ghost and moves it; a <em>behavior</em> is a function <code>(t, ctx) =&gt; Frame</code> that never touches three.js, it only returns a <code>Frame</code> each tick (pose, eyes, wind, hands, caption...). Built so far: <code>idle</code>, <code>curious</code> (cursor distance and rest-on-ghost), <code>sleep</code>, <code>loading</code> (spin, band, wind, Stop then dizzy spiral eyes), <code>poke</code>, <code>happy</code>, <code>sad</code>, <code>greeting</code>. One-shots (<code>poke</code>, <code>happy</code>, <code>greeting</code>) are factories with <code>play()</code> and <code>onDone</code>; the preview hands back to what was playing.</p>
+        <ul>
+          <li><strong>Eye settings on <code>Frame</code>:</strong> <code>joy</code>/<code>joyPath</code>/<code>pill</code>/<code>spiral</code>/<code>eyeTilt</code>/<code>eyeWeight</code>/<code>eyeLift</code>; they map onto <code>EyeParams</code> in <code>lab/eyes.ts</code>. Keep any easing curve clamped to 0..1 (an overshoot draws the eyes at the hem).</li>
+          <li><strong>Cloth settings:</strong> <code>lift</code>/<code>liftHem</code> (head pushed up, hem trails) and <code>wind</code> are extra <code>DrapeParams</code> in <code>lab/drapeShape.ts</code>; the stage writes them into <code>live.current.d</code>.</li>
+          <li><strong>Pose:</strong> <code>x, y, scale, roll, pitch, sx, sy</code> become a CSS transform on the stage wrapper (pitch uses a CSS perspective). Text (<code>zzz</code>, <code>hehe</code>, <code>caption</code>) and the <code>Hands</code>/<code>Belt</code> scene parts live in <code>GhostStage.tsx</code>.</li>
+        </ul>
       </section>
 
     </div>
@@ -2799,7 +2909,7 @@ try {
 
           <!-- WIP Case Study CTA -->
           <div class="component-card">
-            <div class="component-label"><span>WIP Case Study CTA Button</span><code>lab4c.mdx</code></div>
+            <div class="component-label"><span>WIP Case Study CTA Button</span><code>lab-commons.mdx</code></div>
             <div class="component-demo">
               <a class="wip-cta-button">
                 See the Live Website

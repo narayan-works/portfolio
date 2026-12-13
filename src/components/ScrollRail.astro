@@ -1,0 +1,298 @@
+---
+// The page's scrollbar (the browser's own is hidden in global.css): a light capsule on the right edge.
+//  - no sections (most pages): a groove with a grey dot that slides with the scroll. Drag the dot, or click the groove to jump.
+//  - sections (case studies: the table of contents sections; the home page: the project rows / cards that are showing): one dot per section,
+//    the section you are in is the taller grey pill. Click a dot to go to that section.
+// The outer pill persists across page changes (transition:persist, like the header): only what is inside it changes. Its listeners are
+// bound once; on each page change the script just rebuilds the dots (or the groove) for the new page.
+---
+
+<div class="scroll-rail" id="scroll-rail" aria-hidden="true" transition:persist="scroll-rail">
+	<div class="scroll-rail__groove"><div class="scroll-rail__thumb"></div></div>
+	<div class="scroll-rail__dots"></div>
+	<span class="scroll-rail__bubble"><svg aria-hidden="true"><path /></svg><span class="scroll-rail__bubble-text"></span></span>
+</div>
+
+<script>
+	import { play } from "cuelume";
+	const w = window as any;
+	const parts = () => {
+		const rail = document.getElementById("scroll-rail");
+		return rail
+			? { rail, groove: rail.querySelector<HTMLElement>(".scroll-rail__groove")!, thumb: rail.querySelector<HTMLElement>(".scroll-rail__thumb")!, dots: rail.querySelector<HTMLElement>(".scroll-rail__dots")! }
+			: null;
+	};
+	const maxScroll = () => document.documentElement.scrollHeight - innerHeight;
+	const goTo = (y: number, immediate = false) => {
+		y = Math.max(0, Math.min(maxScroll(), y));
+		if (w.lenis) w.lenis.scrollTo(y, { immediate, duration: 0.9 });
+		else scrollTo({ top: y });
+	};
+
+	let sections: HTMLElement[] = [];                                   // the current page's sections (empty: plain scrollbar mode)
+	let dotEls: HTMLElement[] = [];
+	let idle = 0;
+	let lastActive = -2;                                                // -2: not measured yet (no sound for the first reading)
+	let lastTick = 0;
+
+	// Sections: a case study's table of contents sections, or (home) the project rows / cards that are showing
+	const visible = (el: Element) => (el as HTMLElement).getClientRects().length > 0;
+	function findSections(): HTMLElement[] {
+		const toc = Array.from(document.querySelectorAll<HTMLAnchorElement>(".toc-link[data-target]"))
+			.map((l) => document.getElementById(l.dataset.target || "")).filter(Boolean) as HTMLElement[];
+		if (toc.length) return toc;
+		// craft: one dot per year, at the first card of that year (rough: the cards are laid out in rows, so a year starts about there)
+		const yearCards = Array.from(document.querySelectorAll<HTMLElement>(".craft-card[data-year]")).filter((c) => !c.hidden);
+		if (yearCards.length) {
+			const seen = new Set<string>();
+			const firsts = yearCards.filter((c) => !seen.has(c.dataset.year!) && !!seen.add(c.dataset.year!));
+			if (firsts.length > 1) return firsts;
+		}
+		for (const sel of [".works-list-rows .works-list-row", ".works-mobile-cards .project-card-wrapper"]) {
+			const list = Array.from(document.querySelectorAll<HTMLElement>(sel)).filter(visible);
+			if (list.length > 1) return list;
+		}
+		return [];
+	}
+	// Opens a home project row the way hovering does (the row's own `works-list-row--expanded` state). It closes again when you
+	// press anywhere else, hover another row, press Escape, or open another dot.
+	let closeRow: (() => void) | null = null;
+	function openRow(row: HTMLElement) {
+		closeRow?.();
+		document.querySelectorAll(".works-list-row--expanded").forEach((r) => r.classList.remove("works-list-row--expanded"));   // incl. the one open on first load
+		row.classList.add("works-list-row--expanded");
+		const others = Array.from(document.querySelectorAll<HTMLElement>(".works-list-row")).filter((r) => r !== row);
+		const out = (e: Event) => { if (!(e.target as HTMLElement).closest?.(".works-list-row--expanded, #scroll-rail")) closeRow?.(); };
+		const key = (e: KeyboardEvent) => { if (e.key === "Escape") closeRow?.(); };
+		others.forEach((r) => r.addEventListener("mouseenter", close));
+		function close() { closeRow?.(); }
+		document.addEventListener("pointerdown", out, true);
+		document.addEventListener("keydown", key);
+		closeRow = () => {
+			row.classList.remove("works-list-row--expanded");
+			others.forEach((r) => r.removeEventListener("mouseenter", close));
+			document.removeEventListener("pointerdown", out, true);
+			document.removeEventListener("keydown", key);
+			closeRow = null;
+		};
+	}
+
+	// the name of a section, for the hover bubble
+	function labelOf(el: HTMLElement, i: number): string {
+		if (el.dataset.year) return el.dataset.year;                       // craft: the year
+		const toc = document.querySelector(`.toc-link[data-target="${el.id}"]`)?.textContent?.trim();
+		const t = toc || el.querySelector(".works-list-row__title, .meta-project-title")?.textContent?.trim();
+		return t || `Section ${i + 1}`;
+	}
+	function syncSections() {
+		const p = parts(); if (!p) return;
+		const next = findSections();
+		if (next.length === sections.length && next.every((el, i) => el === sections[i])) return;
+		sections = next; dotEls = []; lastActive = -2; p.dots.textContent = "";
+		p.rail.classList.toggle("has-sections", sections.length > 0);
+		sections.forEach((el, i) => {
+			const d = document.createElement("button");
+			d.type = "button"; d.className = "scroll-rail__dot"; d.tabIndex = -1;
+			d.dataset.label = labelOf(el, i);
+			d.addEventListener("click", () => {
+				play("select");
+				const goTo = () => w.lenis
+					? w.lenis.scrollTo(el, { offset: -innerHeight / 2 + el.offsetHeight / 2, duration: 1.2 })
+					: el.scrollIntoView({ behavior: "smooth", block: "center" });
+				goTo();
+				if (el.matches(".works-list-row")) openRow(el);                  // home: the dot opens that project's card in place (it does not leave the page)
+			});
+			p.dots.append(d); dotEls.push(d);
+		});
+	}
+
+	// The rail is centred on the screen; once the footer scrolls up into it, it moves up with the footer's top edge so it never overlaps it.
+	function liftAboveFooter(rail: HTMLElement) {
+		const footer = document.querySelector<HTMLElement>(".site-footer");
+		const prev = parseFloat(rail.style.getPropertyValue("--rail-lift")) || 0;
+		if (!footer) { if (prev) rail.style.setProperty("--rail-lift", "0px"); return; }
+		const GAP = 16;
+		const unlifted = rail.getBoundingClientRect().bottom + prev;      // where its bottom edge would be without any lift
+		const lift = Math.max(0, unlifted - (footer.getBoundingClientRect().top - GAP));
+		if (lift !== prev) rail.style.setProperty("--rail-lift", lift + "px");
+	}
+
+	function update() {
+		const p = parts(); if (!p) return;
+		syncSections();
+		liftAboveFooter(p.rail);                                                    // (the home filter can hide projects)
+		const max = maxScroll();
+		if (sections.length) {                                            // section mode: the section nearest the middle of the window
+			p.rail.classList.add("is-on");
+			// the home list: nothing is highlighted until the work section is reached (the first project's middle has reached the middle of the window)
+			const isList = sections[0].matches(".works-list-row, .project-card-wrapper");
+			let active = isList ? -1 : 0;
+			if (!isList && scrollY < 120) active = 0;
+			else if (scrollY + innerHeight >= document.documentElement.scrollHeight - 60) active = sections.length - 1;
+			else {
+				const T = scrollY + innerHeight / 2;
+				sections.forEach((s, i) => { const r = s.getBoundingClientRect(); if (r.top + scrollY + r.height / 2 <= T) active = i; });
+			}
+			dotEls.forEach((d, i) => d.classList.toggle("is-active", i === active));
+			if (active !== lastActive) {                                      // each dot lighting up: a lighter select
+				if (lastActive !== -2 && active >= 0 && performance.now() - lastTick > 60) { play("select", { emphasis: "subtle" }); lastTick = performance.now(); }
+				lastActive = active;
+			}
+			return;
+		}
+		p.rail.classList.toggle("is-on", max > 4);                         // nothing to scroll: no rail
+		if (max <= 4) return;
+		const room = p.groove.clientHeight - p.thumb.offsetHeight;
+		p.thumb.style.transform = `translateY(${Math.round((scrollY / max) * room)}px)`;
+	}
+
+	if (!w.__scrollRail) {                                              // once per window
+		w.__scrollRail = true;
+		addEventListener("scroll", () => {
+			update();
+			const p = parts(); if (!p) return;
+			p.rail.classList.add("is-scrolling");
+			clearTimeout(idle);
+			idle = window.setTimeout(() => parts()?.rail.classList.remove("is-scrolling"), 900);
+		}, { passive: true });
+		addEventListener("resize", update);
+		addEventListener("craft-relayout", () => setTimeout(update, 60));   // craft filter: the first card of a year may change
+	}
+
+	// Debug switch: true keeps the bubble open (on the first dot, or the last one you hovered). Off = hover only.
+	const KEEP_OPEN = false;
+	let showTipFn: ((d: HTMLElement) => void) | null = null;
+	let tipEl: HTMLElement | null = null;
+
+	// per page: the persisted pill is kept, its contents are rebuilt for the new page
+	let ro: ResizeObserver | null = null;
+	function refresh() {
+		const p = parts(); if (!p) return;
+		closeRow?.();
+		ro?.disconnect();
+		ro = new ResizeObserver(update);                                  // the page grew or shrank (images, filters)
+		ro.observe(document.body);
+		sections = []; dotEls = []; p.dots.textContent = "";                // the dots of the page we left go; update() builds this page's
+		p.rail.classList.remove("has-sections");
+		tipEl?.classList.remove("is-on");
+		update();
+		setTimeout(update, 300);                                           // after images and fonts settle
+		if (KEEP_OPEN) setTimeout(() => { if (dotEls[0] && tipEl && !tipEl.classList.contains("is-on")) showTipFn?.(dotEls[0]); }, 400);
+	}
+
+	// once: the listeners on the persisted pill
+	function bindOnce() {
+		const p = parts(); if (!p || p.rail.dataset.bound) return;
+		p.rail.dataset.bound = "1";
+		const { rail, groove, thumb, dots } = p;
+
+		// the bubble: it sits left of the capsule, level with the dot you hover, its tail pointing at it
+		const tip = rail.querySelector<HTMLElement>(".scroll-rail__bubble")!;
+		const tipText = tip.querySelector<HTMLElement>(".scroll-rail__bubble-text")!;
+		const tipPath = tip.querySelector("path")!;
+		const tipSvg = tip.querySelector("svg")!;
+		const showTip = (d: HTMLElement) => {
+			tipText.textContent = d.dataset.label || "";
+			// one outline for bubble + tail, drawn around the measured text: a rounded body, and out of the middle of its right edge a small tail.
+			// Where the tail leaves the body the edge curves outwards in a concave fillet (the body looks pulled towards the dot), and the tip is rounded.
+			const W = Math.ceil(tipText.offsetWidth) + 26, H = 30, T = 9;
+			tipSvg.setAttribute("width", String(W + T)); tipSvg.setAttribute("height", String(H)); tipSvg.setAttribute("viewBox", `0 0 ${W + T} ${H}`);
+			// shape tuned in /debug: rounded body; the top and bottom edges ease into a short tail (base from y 7 to 23, all four corners 7px, the bottom mirrors the top) that ends in a blunt rounded tip
+			tipPath.setAttribute("d", `M7 0H${W - 7}Q${W} 0 ${W} 7C${W} 10.5 ${W + 4.5} 12.5 ${W + 6.5} 13C${W + 8} 14.5 ${W + 8} 15.5 ${W + 6.5} 17C${W + 4.5} 17.5 ${W} 19.5 ${W} 23Q${W} 30 ${W - 7} 30H7Q0 30 0 23V7Q0 0 7 0Z`);
+			tip.style.width = W + T + "px";
+			tip.style.top = dots.offsetTop + d.offsetTop + d.offsetHeight / 2 + "px";
+			tip.classList.add("is-on");
+		};
+		dots.addEventListener("pointerover", (e) => {
+			const d = (e.target as HTMLElement).closest<HTMLElement>(".scroll-rail__dot");
+			if (d) showTip(d);
+		});
+		dots.addEventListener("pointerleave", () => { if (!KEEP_OPEN) tip.classList.remove("is-on"); });
+		showTipFn = showTip; tipEl = tip;
+
+		// plain mode: drag the dot, or click the groove (the dot's centre goes there)
+		thumb.addEventListener("pointerdown", (e) => {
+			e.preventDefault(); e.stopPropagation();
+			thumb.setPointerCapture(e.pointerId);
+			rail.classList.add("is-drag");
+			const startY = e.clientY, startScroll = scrollY;
+			const room = () => groove.clientHeight - thumb.offsetHeight;
+			const move = (m: PointerEvent) => goTo(startScroll + ((m.clientY - startY) / room()) * maxScroll(), true);
+			const up = () => {
+				rail.classList.remove("is-drag");
+				thumb.removeEventListener("pointermove", move);
+				thumb.removeEventListener("pointerup", up);
+				thumb.removeEventListener("pointercancel", up);
+			};
+			thumb.addEventListener("pointermove", move);
+			thumb.addEventListener("pointerup", up);
+			thumb.addEventListener("pointercancel", up);
+		});
+		groove.addEventListener("pointerdown", (e) => {
+			const r = groove.getBoundingClientRect(), room = r.height - thumb.offsetHeight;
+			goTo(((e.clientY - r.top - thumb.offsetHeight / 2) / room) * maxScroll());
+		});
+	}
+	function bind() { bindOnce(); refresh(); }
+	document.addEventListener("astro:page-load", bind);                  // fires on the first load and after every page change
+</script>
+
+<style is:global>
+	.scroll-rail {
+		--rail-bg: #f3f2ee; --rail-groove: #e3e2dd; --rail-ink: #8a8a86; --rail-dot: #dcdbd6; --rail-dot-hover: #c9c8c3; --rail-text: #1a1a1a; --rail-edge: rgba(255, 255, 255, 0.08);
+		position: fixed;
+		right: 22px;                                                       /* its centre line is where the floating mode button's was (36px in from the edge: 20px + half of 32px) */
+		top: 50%;
+		translate: 0 -50%;
+		transform: translateY(calc(var(--rail-lift, 0px) * -1));          /* set by the script: up out of the footer's way */
+		z-index: 9000;
+		width: 28px;
+		box-sizing: border-box;
+		display: none;
+		justify-content: center;
+		border-radius: 14px;
+		background: var(--rail-bg);
+		outline: 1px solid var(--rail-edge); outline-offset: -1px;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 6px 20px rgba(0, 0, 0, 0.18);
+		opacity: 0.85;
+		transition: opacity 0.3s ease;
+	}
+	/* on the light theme the page is cream, so the capsule flips to dark (an off-white one would vanish into it) */
+	[data-theme="light"] .scroll-rail { --rail-bg: #1d1d1b; --rail-groove: #3b3b38; --rail-ink: #ecebe6; --rail-dot: #4d4d49; --rail-dot-hover: #6a6a65; --rail-text: #f3f2ee; --rail-edge: rgba(0, 0, 0, 0.1); }
+	.scroll-rail.is-on { display: flex; }
+	.scroll-rail:hover, .scroll-rail.is-scrolling, .scroll-rail.is-drag { opacity: 1; }
+
+	/* no sections: a groove with a grey dot */
+	.scroll-rail__groove { position: relative; width: 8px; height: 162px; margin: 10px 0; border-radius: 4px; background: var(--rail-groove); cursor: pointer; }
+	.scroll-rail__groove::before { content: ""; position: absolute; inset: 0 -10px; }          /* a wider hit area than the groove */
+	.scroll-rail__thumb { position: absolute; left: 50%; top: 0; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--rail-ink); cursor: grab; will-change: transform; }
+	.scroll-rail.is-drag .scroll-rail__thumb { cursor: grabbing; }
+	.scroll-rail__dots { display: none; }
+
+	/* sections: a dot each, the current one is the taller pill */
+	.scroll-rail.has-sections .scroll-rail__groove { display: none; }
+	.scroll-rail.has-sections .scroll-rail__dots { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0; }          /* the same 10px everywhere: between dots, above the first and below the last, and (28 wide, dot 8) either side of a dot */
+	.scroll-rail__dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 4px; background: var(--rail-dot); cursor: pointer; transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1), width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease; }
+	.scroll-rail__dot:hover { background: var(--rail-dot-hover); }
+	.scroll-rail__dot.is-active { width: 10px; height: 36px; border-radius: 5px; background: var(--rail-ink); opacity: 1; }
+
+	/* the hover bubble: the outline (bubble + tail in one) is an SVG path drawn by the script; this only places it */
+	.scroll-rail__bubble {
+		position: absolute; right: calc(100% + 8px); top: 0; height: 30px;
+		translate: 0 -50%; transform-origin: right center;
+		pointer-events: none; opacity: 0; scale: 0.7;
+		filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.14));
+		transition: opacity 0.15s ease, scale 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.scroll-rail__bubble svg { position: absolute; inset: 0; display: block; overflow: visible; }
+	.scroll-rail__bubble path { fill: var(--rail-bg); }
+	.scroll-rail__bubble-text {
+		position: absolute; left: 13px; top: 0; line-height: 30px; white-space: nowrap;
+		color: var(--rail-text); font: 500 12px/30px "Google Sans", var(--font-sans), sans-serif; letter-spacing: -0.005em;
+	}
+	.scroll-rail__bubble.is-on { opacity: 1; scale: 1; }
+
+	@media (max-width: 700px) { .scroll-rail { right: 23px; width: 26px; } .scroll-rail__groove { height: 162px; } }
+	@media (max-width: 768px) { .scroll-rail { display: none !important; } }   /* no scroll rail on a phone */
+	@media print { .scroll-rail { display: none !important; } }
+</style>

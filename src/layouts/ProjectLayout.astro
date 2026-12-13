@@ -1,6 +1,5 @@
 ---
 import Layout from "./Layout.astro";
-import ThemeToggle from "../components/ThemeToggle.astro";
 import SiteNav from "../components/SiteNav.astro";
 import Footer from "../components/Footer.astro";
 import NextProjectBanner from "../components/NextProjectBanner.astro";
@@ -54,7 +53,7 @@ const categoryColors: Record<string, string> = {
     piko: "var(--category-hardware-ux)",
     musibuddy: "var(--category-hardware-ux)",
     "dot-threads": "var(--category-web-ux)",
-    lab4c: "var(--category-web-ux)",
+    "lab-commons": "var(--category-web-ux)",
     "prompt-nodes": "var(--category-web-ux)",
     detour: "var(--category-mobile-ux)",
     serendipidity: "var(--category-mobile-ux)",
@@ -67,7 +66,7 @@ const categoryHoverColors: Record<string, string> = {
     piko: "var(--category-hardware-ux-hover)",
     musibuddy: "var(--category-hardware-ux-hover)",
     "dot-threads": "var(--category-web-ux-hover)",
-    lab4c: "var(--category-web-ux-hover)",
+    "lab-commons": "var(--category-web-ux-hover)",
     "prompt-nodes": "var(--category-web-ux-hover)",
     detour: "var(--category-mobile-ux-hover)",
     serendipidity: "var(--category-mobile-ux-hover)",
@@ -128,10 +127,6 @@ const hoverColor =
                 >no text</span
             >
         </button>
-    </div>
-
-    <div class="theme-toggle-wrapper">
-        <ThemeToggle />
     </div>
 
     <!-- LEFT SIDEBAR SLOT -->
@@ -615,7 +610,7 @@ const hoverColor =
         display: flex;
         flex-direction: column;
         gap: 0;
-        padding-top: 34px;
+        padding-top: 57px; /* the header now sits 20px lower (it ends 77px down), so the title keeps its 20px gap under it: 20px layout padding + 57px + 20px divider = 97px */
     }
 
     .sidebar-header-divider {
@@ -875,7 +870,8 @@ const hoverColor =
     .case-study-controls {
         --anchor: top;
         position: fixed;
-        top: 14px;
+        top: 77px; /* the header's bottom edge (36px + 41px)... */
+        translate: 0 -100%; /* ...and this sits on it: its bottom lines up with the header's bottom */
         right: 340px;
         left: auto !important;
         bottom: auto;
@@ -892,6 +888,7 @@ const hoverColor =
             --anchor: bottom;
             --rest-bottom: 20px;
             top: auto !important;
+            translate: none;
             bottom: 20px;
             left: 20px !important;
             right: auto !important;
@@ -957,7 +954,7 @@ const hoverColor =
     /* RIGHT CONTENT STYLES (Hero Section) */
     /* Note: Content is positioned on the right side on desktop */
     .right-content {
-        padding: 52.5px 20px 0px 20px; /* 52.5px top to clear fixed HomeNavigation, 20px left/right, 0px bottom */
+        padding: 97px 20px 0px 20px; /* 97px top: the header ends 77px down, and the hero keeps the same 20px gap under it as it has to the sidebar. 20px left/right, 0px bottom */
         max-width: none; /* Use full available width */
         margin: 0;
         font-family: var(--font-sans);
@@ -1015,7 +1012,7 @@ const hoverColor =
         }
 
         .sidebar-top {
-            padding-top: 52.5px !important;
+            padding-top: 72.5px !important; /* (the header is 20px lower) */
         }
 
         .sidebar-header-divider {

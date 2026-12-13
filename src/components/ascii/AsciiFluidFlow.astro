@@ -12,7 +12,7 @@ const { color = "#42BD49", id = "ascii-fluid-flow" } = Astro.props;
 </div>
 
 <script>
-  import { playSound } from "../../utils/sounds";
+  import { play } from "cuelume";
 
   interface ClickRipple {
     x: number;
@@ -114,7 +114,7 @@ const { color = "#42BD49", id = "ascii-fluid-flow" } = Astro.props;
         const clickX = (e as MouseEvent).clientX - rect.left;
         const clickY = (e as MouseEvent).clientY - rect.top;
 
-        playSound.asciiRipple();
+        play("tap", { theme: "bubble" });   // the playful (bubble) version of the tap, for the footer pattern
 
         ripples.push({
           x: clickX,
@@ -153,7 +153,11 @@ const { color = "#42BD49", id = "ascii-fluid-flow" } = Astro.props;
         mouseVelY = 0;
       });
 
+      // It only animates while it is (nearly) on screen. At the foot of a long page it was spending about half a second of every second on the main thread while nobody could see it,
+      // which made everything else (the header's animation, the page changes) drop frames.
+      let visible = false, running = false;
       function draw() {
+        if (!visible) { running = false; return; }
         time += 0.02;
         mouseVelX *= 0.92;
         mouseVelY *= 0.92;
@@ -412,7 +416,13 @@ const { color = "#42BD49", id = "ascii-fluid-flow" } = Astro.props;
         animationFrameId = requestAnimationFrame(draw);
       }
 
-      draw();
+      new IntersectionObserver(
+        ([entry]) => {
+          visible = entry.isIntersecting;
+          if (visible && !running) { running = true; draw(); }
+        },
+        { rootMargin: "200px" },
+      ).observe(container);
     });
   }
 

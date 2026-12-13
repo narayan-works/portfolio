@@ -1,4 +1,5 @@
 ---
+import ThemeToggle from "./ThemeToggle.astro";
 // Experimental "bar" header.
 //  - Persisted across page navigations (transition:persist), so it never
 //    reloads or flashes; link states + split state are synced client-side.
@@ -6,6 +7,7 @@
 //    into a logo pill (left) and a links pill (right). A goo (blur+threshold)
 //    filter on the background layer makes the neck pinch off and re-merge.
 // Rendered alongside the classic HomeNavigation by SiteNav.astro.
+import SiteGhost from "./ghost3d/behavior/SiteGhost.tsx";
 const path = Astro.url.pathname;
 const isCaseStudy = /^\/works\/[^/]+/.test(path);
 const links = [
@@ -21,6 +23,20 @@ const links = [
 const isActive = (m?: string) => !!m && path.startsWith(m);
 ---
 
+<!-- The old logo frames are hidden from the very first paint (before the ghost's code is up) and again straight after every page swap (which resets the <html> attributes), so they never show.
+     If the ghost's code never comes up, they come back after 8s. -->
+<script is:inline>
+	(function () {
+		var r = document.documentElement;
+		if (!window.__siteGhostOff) r.setAttribute("data-site-ghost", "");
+		if (!window.__siteGhostGuard) {
+			window.__siteGhostGuard = true;
+			document.addEventListener("astro:after-swap", function () { if (!window.__siteGhostOff) document.documentElement.setAttribute("data-site-ghost", ""); });
+			setTimeout(function () { if (!window.__siteGhostBooted && !window.__siteGhostOff) document.documentElement.removeAttribute("data-site-ghost"); }, 8000);
+		}
+	})();
+</script>
+
 <header
 	class="bar-navigation"
 	id="bar-navigation"
@@ -33,7 +49,7 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 			<filter id="bar-goo" x="-5%" y="-50%" width="110%" height="200%" color-interpolation-filters="sRGB">
 				<feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur"></feGaussianBlur>
 				<feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="goo"></feColorMatrix>
-				<feComposite in="SourceGraphic" in2="goo" operator="atop"></feComposite>
+				<feComposite in="SourceGraphic" in2="goo" operator="over"></feComposite>
 			</filter>
 		</defs>
 	</svg>
@@ -41,7 +57,9 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 	<!-- Background shapes (goo filtered): logo blob, neck, links blob -->
 	<div class="bar-bg" aria-hidden="true">
 		<span class="bg-l"></span>
-		<span class="bg-m"></span>
+		<span class="bg-ml"></span>
+		<span class="bg-gap"></span>
+		<span class="bg-neck"></span>
 		<span class="bg-r"></span>
 	</div>
 
@@ -68,6 +86,8 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		</div>
 
 		<nav class="bar-slot bar-slot--r bar-nav-links" aria-label="Primary">
+			<span class="bar-screw bar-screw--rtl" aria-hidden="true"></span>
+			<span class="bar-screw bar-screw--rbl" aria-hidden="true"></span>
 			<span class="bar-screw bar-screw--tr" aria-hidden="true"></span>
 			<span class="bar-screw bar-screw--br" aria-hidden="true"></span>
 			{
@@ -76,6 +96,7 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 						href={l.href}
 						class={`bar-nav-link ${isActive(l.match) ? "is-active" : ""}`}
 						data-match={l.match}
+						data-label={l.label}
 						target={l.external ? "_blank" : undefined}
 						rel={l.external ? "noopener noreferrer" : undefined}
 					>
@@ -83,9 +104,16 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 					</a>
 				))
 			}
+			<span class="bar-theme"><ThemeToggle /></span>
 		</nav>
 	</div>
 </header>
+
+<!-- Where the 3D ghost is drawn. Persisted like the header: the page swap replaces <body>, which would throw away anything the ghost put straight into it. -->
+<div id="site-ghost-layer" transition:persist="site-ghost-layer" transition:animate="none"></div>
+
+<!-- The 3D ghost that is the logo (drawn over the logo's spot). Its own persisted island, so a page change keeps the same React tree instead of rebuilding it. -->
+<SiteGhost client:only="react" transition:persist="site-ghost" />
 
 <script>
 	// Runs once (module script); the header element itself persists across
@@ -98,6 +126,62 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		nav.querySelectorAll<HTMLAnchorElement>(".bar-nav-link[data-match]").forEach((a) => {
 			a.classList.toggle("is-active", p.startsWith(a.dataset.match || "\0"));
 		});
+		spyWork();
+	}
+
+	// On the home page "Work" is a section (/#works), not a page: it turns bold while that section is what you are looking at.
+	function spyWork() {
+		if (location.pathname !== "/") return;
+		const link = document.querySelector<HTMLAnchorElement>('#bar-navigation .bar-nav-link[href="/#works"]');
+		const works = document.getElementById("works");
+		if (!link || !works) return;
+		const r = works.getBoundingClientRect(), mid = innerHeight * 0.4;
+		link.classList.toggle("is-active", r.top <= mid && r.bottom > mid);
+	}
+	if (!(window as any).__barWorkSpy) {
+		(window as any).__barWorkSpy = true;
+		window.addEventListener("scroll", spyWork, { passive: true });
+		window.addEventListener("resize", spyWork, { passive: true });
+	}
+
+	// "Work" on the home page: scroll so the work section's title and filter row stop just under the header bar (not behind it).
+	const WORK_GAP = 20;                                              // space between the bottom of the header bar and the filter row
+	function scrollToWorks(immediate = false) {
+		const works = document.getElementById("works");
+		const bar = document.getElementById("bar-navigation");
+		if (!works || !bar) return;
+		const y = works.getBoundingClientRect().top + scrollY - (bar.getBoundingClientRect().bottom + WORK_GAP);
+		const lenis = (window as any).lenis;
+		if (lenis) lenis.scrollTo(Math.max(0, y), { immediate, duration: 1.4 });
+		else scrollTo({ top: Math.max(0, y), behavior: immediate ? "auto" : "smooth" });
+	}
+	if (!(window as any).__barWorkLink) {
+		(window as any).__barWorkLink = true;
+		document.addEventListener("click", (e) => {
+			const a = (e.target as HTMLElement).closest?.<HTMLAnchorElement>('#bar-navigation .bar-nav-link[href="/#works"]');
+			if (!a || location.pathname !== "/" || e.metaKey || e.ctrlKey || e.shiftKey) return;
+			e.preventDefault();
+			e.stopPropagation();                                          // (so the page router does not also jump to the section's top)
+			history.replaceState(null, "", "/#works");
+			scrollToWorks();
+		}, true);
+		// arriving on the home page from another page with /#works
+		document.addEventListener("astro:page-load", () => {
+			if (location.pathname === "/" && location.hash === "#works") setTimeout(() => scrollToWorks(true), 80);
+		});
+	}
+
+	// While the window is being resized the bar must follow it exactly: its width/margin transitions (0.8s, for the split) would otherwise chase every
+	// resize step and look jittery. `data-resizing` on <html> switches them off (see the CSS) until the resize has been still for a moment.
+	let resizeTimer = 0;
+	function onWindowResize() {
+		document.documentElement.setAttribute("data-resizing", "");
+		clearTimeout(resizeTimer);
+		resizeTimer = window.setTimeout(() => document.documentElement.removeAttribute("data-resizing"), 160);
+	}
+	if (!(window as any).__barResizeInit) {
+		(window as any).__barResizeInit = true;
+		window.addEventListener("resize", onWindowResize, { passive: true });
 	}
 
 	// Width of the links pill drives the width of its background blob.
@@ -112,15 +196,16 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 			const cs = getComputedStyle(slot);
 			const gap = parseFloat(cs.columnGap) || 0;
 			const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-			const links = Array.from(slot.querySelectorAll<HTMLElement>(".bar-nav-link"));
-			const w = links.reduce((a, l) => a + l.offsetWidth, 0) + gap * Math.max(links.length - 1, 0) + pad;
+			const links = Array.from(slot.querySelectorAll<HTMLElement>(".bar-nav-link, .bar-theme"));   // the theme toggle sits at the right end of the pill
+			const margins = links.reduce((a, l) => { const m = getComputedStyle(l); return a + (parseFloat(m.marginLeft) || 0) + (parseFloat(m.marginRight) || 0); }, 0);   // (Blog has a right margin)
+			const w = links.reduce((a, l) => a + l.offsetWidth, 0) + gap * Math.max(links.length - 1, 0) + pad + margins;
 			nav.style.setProperty("--links-natural", `${Math.ceil(w)}px`);
 		};
 		set();
 		ro?.disconnect();
 		ro = new ResizeObserver(set);
 		ro.observe(slot);
-		slot.querySelectorAll(".bar-nav-link").forEach((l) => ro!.observe(l));
+		slot.querySelectorAll(".bar-nav-link, .bar-theme").forEach((l) => ro!.observe(l));
 	}
 
 	// All three logo frames are in the DOM up front and just toggled, so no
@@ -146,6 +231,9 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 	}
 	initBar();
 	document.addEventListener("astro:page-load", initBar);
+	// Split / merge the instant the new page is swapped in (the same moment the page's own image transition starts), not on page-load, which Astro fires a little later
+	// (after it has run the new page's scripts): that gap was why the image started moving before the header did.
+	document.addEventListener("astro:after-swap", syncBar);
 </script>
 
 <style is:global>
@@ -154,6 +242,19 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 	   (live, persisted) "new" layer is shown; no group/old/new animation. */
 	.bar-navigation {
 		view-transition-name: bar-navigation;
+	}
+	/* the ghost gets the same treatment: otherwise it fades out and in with the page's cross-fade, which looks like it blinks away on every page change */
+	.site-ghost-box {
+		view-transition-name: site-ghost;
+	}
+	::view-transition-group(site-ghost) {
+		animation: none;
+	}
+	::view-transition-old(site-ghost) {
+		display: none;
+	}
+	::view-transition-new(site-ghost) {
+		animation: none;
 	}
 	::view-transition-group(bar-navigation) {
 		animation: none;
@@ -169,7 +270,7 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 <style>
 	.bar-navigation {
 		position: fixed;
-		top: 16px;
+		top: 36px;
 		left: 50%;
 		transform: translateX(-50%);
 		width: var(--header-width);
@@ -177,9 +278,17 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		z-index: 20000;
 		--bar-bg: #e4e2de;
 		--bar-screw: #a9a7a2;
+		--bar-handle: #190af8; /* the ghost outline's own blue (trace.blue in ghost3d), for the edge and the corner handles */
 		--links-w: var(--links-natural, 226px);
-		--ease: cubic-bezier(0.65, 0, 0.2, 1);
-		transition: width 0.65s var(--ease);
+		--ease: cubic-bezier(0.4, 0, 0.4, 1); /* soft at both ends and even in the middle (the old 0.65,0,0.2,1 was slow, then very fast, then a long crawl at the end) */
+		transition: width 0.8s var(--ease);
+	}
+
+	/* while the window is being resized the bar follows it with no easing (no 0.8s chasing) */
+	:global(html[data-resizing]) .bar-navigation,
+	:global(html[data-resizing]) .bar-slot--l,
+	:global(html[data-resizing]) .bar-slot--r {
+		transition: none !important;
 	}
 
 	:global([data-theme="dark"]) .bar-navigation,
@@ -218,46 +327,79 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		pointer-events: none;
 	}
 	.bg-l,
-	.bg-m,
+	.bg-ml,
+	.bg-neck,
 	.bg-r {
 		display: block;
 		background: var(--bar-bg);
 		height: 41px;
 		transition:
-			height 0.5s var(--ease),
-			border-radius 0.5s var(--ease);
+			height 0.6s var(--ease),
+			border-radius 0.6s var(--ease);
 	}
 	.bg-l {
 		flex: 0 0 46px;
-		border-radius: 6px 0 0 6px;
+		border-radius: 0;
 		transition:
-			height 0.5s var(--ease),
-			border-radius 0.5s var(--ease),
-			opacity 0.4s ease;
+			flex-basis 0.8s var(--ease),
+			height 0.6s var(--ease),
+			border-radius 0.6s var(--ease);
 	}
 	.bg-r {
 		flex: 0 0 var(--links-w);
-		border-radius: 0 6px 6px 0;
-		transition:
-			flex-basis 0.65s var(--ease),
-			height 0.5s var(--ease),
-			border-radius 0.5s var(--ease);
-	}
-	.bg-m {
-		flex: 1 1 auto;
 		border-radius: 0;
+		transition:
+			flex-basis 0.8s var(--ease),
+			height 0.6s var(--ease),
+			border-radius 0.6s var(--ease);
+	}
+	/* Splitting is a cell dividing, at the point where the links pill begins: notches close in from the top and bottom (the neck piece loses its height, and the blur+threshold
+	   filter rounds the notches off), the waist thins to nothing, and only then do the two parts move apart (the gap opens, the left part runs back into its side). Merging runs it
+	   backwards: the parts come together first, then the waist fills back in. Nothing is ever stretched out into a long thin strip. */
+	/* The left part has an exact width of its own (everything that is not the logo pill, the waist and the links pill) and the gap takes whatever the bar has beyond that. So when the
+	   bar widens, the extra width goes into the gap, never into the left part, and the left part only ever shrinks (no swelling first, no bounce). */
+	.bg-ml {
+		flex: 0 0 calc(var(--header-width) - 46px - 20px - var(--links-w));
+		min-width: 0;
+		border-radius: 0;
+		transition:
+			flex-basis 0.8s var(--ease),
+			height 0.6s var(--ease),
+			border-radius 0.6s var(--ease);
+	}
+	.bg-gap {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+	.bg-neck {
+		flex: 0 0 20px;
+		/* merging: the waist fills back in once the two parts have met */
+		transition: height 0.3s var(--ease) 0.55s;
 	}
 	.bar-navigation[data-split="true"] .bg-l,
 	.bar-navigation[data-split="true"] .bg-r {
-		border-radius: 6px;
+		border-radius: 0;
 	}
-	/* Split: the logo sits free, without its pill */
+	/* Split: the logo pill is cut off at the split and draws itself into it (its width runs to nothing, towards the neck) instead of fading where it stands; the logo is left free */
 	.bar-navigation[data-split="true"] .bg-l {
-		opacity: 0;
+		flex-basis: 0;
 	}
-	.bar-navigation[data-split="true"] .bg-m {
+	.bar-navigation[data-split="true"] .bg-ml {
+		flex-basis: 0;
+		border-radius: 0;
+	}
+	.bar-navigation[data-split="true"] .bg-neck {
 		height: 0;
-		border-radius: 999px;
+		transition: height 0.5s var(--ease);
+	}
+	/* the pinch comes first: everything else waits a moment (0.1s) so the notches are already closing in when the two parts start to move apart */
+	.bar-navigation[data-split="true"],
+	.bar-navigation[data-split="true"] .bar-slot--l,
+	.bar-navigation[data-split="true"] .bar-slot--r,
+	.bar-navigation[data-split="true"] .bg-l,
+	.bar-navigation[data-split="true"] .bg-ml,
+	.bar-navigation[data-split="true"] .bg-r {
+		transition-delay: 0.1s;
 	}
 
 	/* ---- content ---- */
@@ -279,38 +421,77 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		width: 46px;
 		justify-content: center;
 		margin-left: 0;
-		transition: margin-left 0.65s var(--ease);
+		transition: margin-left 0.8s var(--ease);
 	}
 	.bar-slot--l .bar-screw {
 		transition: opacity 0.3s ease;
+	}
+	.bar-navigation[data-split="true"] .bar-slot--l .bar-screw {
+		opacity: 0;
 	}
 	.bar-navigation[data-split="true"] .bar-slot--l {
 		/* visible ghost ~20px from the page edge, same as the sidebar padding */
 		margin-left: -14px;
 	}
-	.bar-navigation[data-split="true"] .bar-slot--l .bar-screw {
-		opacity: 0;
-	}
 	.bar-slot--r {
 		box-sizing: border-box;
 		width: var(--links-w);
-		padding: 0 20px;
+		padding: 0 12px 0 20px;                                            /* 20px left of "Work" */
 		gap: 16px;
 		justify-content: space-between;
-		transition: width 0.65s var(--ease);
+		transition: width 0.8s var(--ease);
 	}
 
+	/* The "nails" are now the corner handles of a selected box (as on the 404 page): a white 8px square with a thin blue border on each corner, and a 1px blue edge along the bar. */
 	.bar-screw {
 		position: absolute;
-		width: 4px;
-		height: 4px;
-		border-radius: 50%;
-		background: var(--bar-screw);
+		z-index: 2;
+		box-sizing: border-box;
+		width: 8px;
+		height: 8px;
+		background: #fff;
+		border: 1.5px solid var(--bar-handle);
 	}
-	.bar-screw--tl { top: 5px; left: 4px; }
-	.bar-screw--bl { bottom: 5px; left: 4px; }
-	.bar-screw--tr { top: 5px; right: 5px; }
-	.bar-screw--br { bottom: 5px; right: 5px; }
+	.bar-screw--tl { top: -4px; left: -4px; }
+	.bar-screw--bl { bottom: -4px; left: -4px; }
+	.bar-screw--tr { top: -4px; right: -4px; }
+	.bar-screw--br { bottom: -4px; right: -4px; }
+	/* the links pill's own LEFT corners: only there once the bar has split (merged, that edge is the middle of the bar) */
+	.bar-screw--rtl { top: -4px; left: -4px; }
+	.bar-screw--rbl { bottom: -4px; left: -4px; }
+	.bar-screw--rtl,
+	.bar-screw--rbl {
+		opacity: 0;
+		transition: opacity 0.25s ease;
+	}
+	.bar-navigation[data-split="true"] .bar-screw--rtl,
+	.bar-navigation[data-split="true"] .bar-screw--rbl {
+		opacity: 1;
+		transition-delay: 0.1s;
+	}
+
+	/* the edge: round the whole bar while it is one piece; once it splits, the links pill gets its own box (they cross-fade as the waist pinches) */
+	.bar-content::after,
+	.bar-slot--r::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		box-sizing: border-box;
+		border: 1px solid var(--bar-handle);
+		border-radius: 0;
+		pointer-events: none;
+		transition: opacity 0.25s ease;
+	}
+	.bar-slot--r::after {
+		opacity: 0;
+	}
+	.bar-navigation[data-split="true"] .bar-content::after {
+		opacity: 0;
+	}
+	.bar-navigation[data-split="true"] .bar-slot--r::after {
+		opacity: 1;
+		transition-delay: 0.1s;
+	}
 
 	.bar-nav-logo {
 		position: relative;
@@ -330,6 +511,18 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 	.bar-logo-frame.is-on {
 		opacity: 1;
 	}
+	/* where the ghost is drawn: its own stacking layer just above the header (the big intro raises it over everything) */
+	#site-ghost-layer {
+		position: relative;
+		z-index: 20001;
+	}
+	:global(html[data-ghost-big]) #site-ghost-layer {
+		z-index: 2147483000;
+	}
+	/* the 3D ghost has taken the logo's place: the old logo frames go (the link itself stays, for keyboards and screen readers) */
+	:global(html[data-site-ghost]) .bar-logo-frame {
+		opacity: 0 !important;
+	}
 
 	.bar-nav-link {
 		font-family: "Google Sans", var(--font-sans), sans-serif;
@@ -346,19 +539,60 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		opacity: 1;
 	}
 	.bar-nav-link.is-active {
-		text-decoration: underline;
-		text-underline-offset: 4px;
+		font-weight: 700;
+	}
+	/* an invisible bold copy of the label reserves the bold width, so the links don't shift when the current one turns bold */
+	.bar-nav-link {
+		display: inline-flex;
+		flex-direction: column;
+		align-items: center;
+	}
+	.bar-nav-link::after {
+		content: attr(data-label);
+		font-weight: 700;
+		height: 0;
+		overflow: hidden;
+		visibility: hidden;
+		pointer-events: none;
 	}
 
+	/* the theme toggle: the last item of the links pill */
+	.bar-theme { display: flex; align-items: center; flex: none; margin-left: -1.5px; position: relative; top: -0.5px; }   /* optical: the icon's box is exactly centred on the text, but beside lowercase type it reads a touch low */   /* 16px gap - 1.5px = 14.5px between "Blog" and the icon */
+	/* in the header it is only an icon, like the links beside it: no button chrome (background, border, blur, shadow, green hover) */
+	.bar-navigation .bar-theme :global(#theme-toggle) {
+		width: 12px;                                                       /* the icon is as tall as the link text (14px type: about 11px from ascender to baseline); the box is exactly the icon */
+		height: 12px;
+		background: none;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+		color: var(--text-primary);
+		opacity: 0.85;
+		transition: opacity 0.2s ease;
+	}
+	.bar-navigation .bar-theme :global(#theme-toggle:hover) {
+		background: none;
+		border: 0;
+		box-shadow: none;
+		color: var(--text-primary);
+		opacity: 1;
+	}
+	.bar-navigation .bar-theme :global(#theme-toggle .icon-wrap),
+	.bar-navigation .bar-theme :global(#theme-toggle svg) { width: 12px; height: 12px; }
+
 	@media (max-width: 600px) {
-		.bar-slot--r { padding: 0 14px; gap: 12px; }
+		.bar-slot--r { padding: 0 14.5px 0 14px; gap: 12px; }
 		.bar-nav-link { font-size: 12.5px; }
 	}
 
 	@media (prefers-reduced-motion: reduce) {
 		.bar-navigation,
 		.bg-l,
-		.bg-m,
+		.bg-ml,
+		.bg-gap,
+		.bg-neck,
 		.bg-r,
 		.bar-slot--r,
 		.bar-slot--l {

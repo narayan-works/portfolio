@@ -1,7 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import SiteNav from "../components/SiteNav.astro";
-import ThemeToggle from "../components/ThemeToggle.astro";
 import Footer from "../components/Footer.astro";
 import GhostRunner from "../components/GhostRunner.astro";
 import ImageSlider from "../components/ImageSlider.astro";
@@ -86,10 +85,9 @@ const sliderSlides = [
 			<div class="about-left-col">
 				<div class="about-body">
 					<p>
-						👋 I'm Narayan Ashanahalli, a Design Engineer who builds
-						end-to-end products and tools across digital and
-						physical surfaces attempting to augment how people work
-						and/or play with AI. With a foundation in architecture,
+						👋 I'm Narayan Ashanahalli, a Design Engineer looking to
+						build end-to-end products &amp; tools to augment how humans
+						work and/or play. :) With a foundation in architecture,
 						I apply systems thinking and rapid prototyping to create
 						products that feel responsive and grounded in existing
 						ecosystems.
@@ -178,11 +176,6 @@ const sliderSlides = [
 		</div>
 	</div>
 
-	<div class="toggle-floater">
-		<div class="sidebar-controls">
-			<ThemeToggle />
-		</div>
-	</div>
 </Layout>
 
 <style>
@@ -190,7 +183,7 @@ const sliderSlides = [
 		width: 100%;
 		max-width: 100%;
 		box-sizing: border-box;
-		padding: 80px 16px 0;
+		padding: 80px 20px 0;
 		margin: 0;
 		background: var(--bg-primary);
 		min-height: 100vh;
@@ -223,9 +216,10 @@ const sliderSlides = [
 
 	.about-title {
 		font-family: "Google Sans", sans-serif;
-		font-size: 32px;
-		font-weight: 450;
-		line-height: 1.05;
+		font-size: 30px;
+		font-weight: 350;
+		letter-spacing: -0.02em;
+		line-height: 1.04;
 		color: var(--text-primary);
 		margin: 0;
 	}
@@ -355,16 +349,16 @@ const sliderSlides = [
 	}
 
 	:global(.about-layout) :global(.site-footer) {
-		width: calc(100% + 32px) !important;
-		margin-left: -16px !important;
-		margin-right: -16px !important;
+		width: calc(100% + 40px) !important;
+		margin-left: -20px !important;
+		margin-right: -20px !important;
 		margin-top: 40px !important;
 	}
 
 	.game-bottom-wrapper {
 		position: relative;
-		width: calc(100% + 32px);
-		margin-left: -16px;
+		width: calc(100% + 40px);
+		margin-left: -20px;
 		margin-top: 0px;
 		margin-bottom: 0px;
 		z-index: 0;

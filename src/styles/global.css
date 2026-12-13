@@ -141,6 +141,10 @@ html {
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
+/* The browser's own scrollbar is hidden everywhere: the pill-shaped ScrollRail (components/ScrollRail.astro) replaces it. Scrolling itself is untouched. */
+html { scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+
 /* Lenis smooth scrolling compatibility */
 html.lenis,
 html.lenis body {
@@ -401,8 +405,8 @@ button:hover .arrow-down-left {
 
 /* Shared Element Morph for Project Hero (Silky Smooth, Non-Springy) */
 ::view-transition-group(project-hero-active) {
-  animation-duration: 520ms;
-  animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  animation-duration: 800ms; /* the same 0.8s and the same soft ease as the header's split (BarNavigation), so the image and the header move together */
+  animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1);
   overflow: hidden;
   z-index: 100;
 }
@@ -417,14 +421,14 @@ button:hover .arrow-down-left {
 }
 
 ::view-transition-old(project-hero-active) {
-  animation: 260ms cubic-bezier(0.25, 1, 0.5, 1) both vt-fade-out;
+  animation: 400ms cubic-bezier(0.4, 0, 0.4, 1) both vt-fade-out;
   object-fit: cover;
   height: 100%;
   width: 100%;
 }
 
 ::view-transition-new(project-hero-active) {
-  animation: 520ms cubic-bezier(0.25, 1, 0.5, 1) both hero-enter;
+  animation: 800ms cubic-bezier(0.4, 0, 0.4, 1) both hero-enter;
   object-fit: cover;
   height: 100%;
   width: 100%;

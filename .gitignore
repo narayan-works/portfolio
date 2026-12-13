@@ -29,3 +29,21 @@ pnpm-debug.log*
 
 
 
+
+# Scootch notes
+.notes/
+
+# local-only: debug pages, the ghost avatar pages and their components, and the experiments page.
+# These stay on this machine but are not committed (nothing the live site imports lives here).
+src/pages/debug.astro
+src/pages/debug/
+src/pages/avatar.astro
+src/pages/avatar/
+src/pages/experiments.astro
+src/components/ghost3d/GhostAvatar.tsx
+src/components/ghost3d/GhostAvatarPage.tsx
+src/components/ghost3d/ClothAvatarPage.tsx
+src/components/ghost3d/PebbleAvatarPage.tsx
+src/components/ghost3d/GhostCloth.tsx
+src/components/ghost3d/GhostPebble.tsx
+src/components/ghost3d/pebble.ts

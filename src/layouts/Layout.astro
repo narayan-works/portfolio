@@ -2,7 +2,9 @@
 import SpeedInsights from "@vercel/speed-insights/astro";
 import "../styles/global.css";
 import CustomCursor from "../components/CustomCursor.astro";
+import ScrollRail from "../components/ScrollRail.astro";
 import AgentationDev from "../components/AgentationDev";
+import ScootchDev from "../components/ScootchDev";
 import { ViewTransitions } from "astro:transitions";
 
 interface Props {
@@ -178,7 +180,9 @@ const canonicalImageURL = new URL(image, Astro.site || "https://narayan.works")
 	</head>
 	<body>
 		<CustomCursor />
+		<ScrollRail />
 		{import.meta.env.DEV && <AgentationDev client:only="react" />}
+		{import.meta.env.DEV && <ScootchDev client:only="react" />}
 		<div class={`universal-layout ${fullWidth ? "full-width" : ""}`}>
 			<!-- Sidebar Slot (Universal Left) -->
 			<aside class="layout-sidebar">
@@ -193,7 +197,27 @@ const canonicalImageURL = new URL(image, Astro.site || "https://narayan.works")
 		<SpeedInsights />
 		<script>
 			import Lenis from "lenis";
-			import { playSound } from "../utils/sounds";
+			import { bind, play } from "cuelume";
+
+			// Declarative cuelume sounds (data-cuelume-* attributes); delegated, idempotent
+			bind();
+
+			// Project cards / rows: click = tap, opening a page = loading (no sound on hover)
+			const CARD = ".project-card, .home-project-card, .works-list-row, .craft-card";
+			// the tap, glassier: the `strong` level adds a bigger glass layer to the small glassy tap (volume stays as it was)
+			const GLASSY = { emphasis: "strong" } as const;
+			const TAP_MS = 170; // how long the tap rings before loading may start
+			let lastClick = -1e9;
+			let fromHeader = false;
+			document.addEventListener("click", (e) => { lastClick = performance.now(); fromHeader = !!(e.target as HTMLElement).closest?.("#bar-nav, .bar-nav-link, .bar-nav-logo, header"); }, { capture: true });
+
+			// Opening a project page (not via the header nav, which only taps): the `loading` cue starts as the transition starts
+			document.addEventListener("astro:before-preparation", (e: any) => {
+				if (e.to && e.to.pathname.startsWith("/works/") && e.to.pathname !== location.pathname && !fromHeader) {
+					// let the tap finish first: loading starts TAP_MS after the click, never on top of it
+					setTimeout(() => play("loading"), Math.max(0, lastClick + TAP_MS - performance.now()));
+				}
+			});
 
 			// Global interactive click sound
 			document.addEventListener(
@@ -201,16 +225,24 @@ const canonicalImageURL = new URL(image, Astro.site || "https://narayan.works")
 				(e) => {
 					const target = e.target as HTMLElement;
 					const clickable = target.closest(
-						"a, button, .project-card, .works-list-row, [role='button']",
+						"a, button, .project-card, .works-list-row, .craft-card, [role='button']",
 					);
+					if (clickable?.closest(".craft-card")) {
+						play("type");                          // craft cards: a keystroke instead of the tap
+						return;
+					}
+					if (clickable?.closest(CARD)) {
+						play("tap", GLASSY);
+						return;
+					}
 					if (clickable) {
 						// Let specific components handle their custom tones
 						if (
 							!clickable.closest(
-								"#theme-toggle, #sound-toggle, #works-segmented-control, .copy-btn, .slider-lightbox-close, .fc-fs-close, .sound-tile, .preset-btn, #synth-play-trigger, .sound-lab-container button, #ghost-lane-canvas, .ghost-game-container",
+								"#theme-toggle, #scroll-rail, #sound-toggle, #works-segmented-control, #craft-filter-toggle, .craft-filter-chip, .copy-btn, .slider-lightbox-close, .fc-fs-close, .sound-tile, .preset-btn, #synth-play-trigger, .sound-lab-container button, #ghost-lane-canvas, .ghost-game-container",
 							)
 						) {
-							playSound.click();
+							play("tap", GLASSY);
 						}
 					}
 				},
