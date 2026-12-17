@@ -1,8 +1,9 @@
 ---
 // The page's scrollbar (the browser's own is hidden in global.css): a light capsule on the right edge.
 //  - no sections (most pages): a groove with a grey dot that slides with the scroll. Drag the dot, or click the groove to jump.
-//  - sections (case studies: the table of contents sections; the home page: the project rows / cards that are showing): one dot per section,
-//    the section you are in is the taller grey pill. Click a dot to go to that section.
+//  - sections (case studies: the `sections` of the project's frontmatter, passed by ProjectLayout as #case-sections; the home page: the project rows / cards that are showing): one dot per section,
+//    the section you are in is the taller grey pill. Click a dot to go to that section. On a case study, hovering the rail (or tapping its dots on a
+//    touch screen) opens a card that names every section, the current one in bold with an orange pill; elsewhere hovering a dot shows a one-name bubble.
 // The outer pill persists across page changes (transition:persist, like the header): only what is inside it changes. Its listeners are
 // bound once; on each page change the script just rebuilds the dots (or the groove) for the new page.
 ---
@@ -11,6 +12,7 @@
 	<div class="scroll-rail__groove"><div class="scroll-rail__thumb"></div></div>
 	<div class="scroll-rail__dots"></div>
 	<span class="scroll-rail__bubble"><svg aria-hidden="true"><path /></svg><span class="scroll-rail__bubble-text"></span></span>
+	<ul class="scroll-rail__menu"></ul>
 </div>
 
 <script>
@@ -37,10 +39,14 @@
 
 	// Sections: a case study's table of contents sections, or (home) the project rows / cards that are showing
 	const visible = (el: Element) => (el as HTMLElement).getClientRects().length > 0;
+	const caseLabels = new WeakMap<HTMLElement, string>();              // a case study's section element -> its name
+	let caseColor = "";                                                 // the case study's accent colour (the orange pill)
 	function findSections(): HTMLElement[] {
-		const toc = Array.from(document.querySelectorAll<HTMLAnchorElement>(".toc-link[data-target]"))
-			.map((l) => document.getElementById(l.dataset.target || "")).filter(Boolean) as HTMLElement[];
-		if (toc.length) return toc;
+		try {                                                           // case study: ProjectLayout writes the frontmatter sections as JSON
+			const data = JSON.parse(document.getElementById("case-sections")?.textContent || "null") as { color?: string; sections: { id: string; label: string }[] } | null;
+			const els = (data?.sections ?? []).flatMap((s) => { const el = document.getElementById(s.id); if (el) caseLabels.set(el, s.label); return el ? [el] : []; });
+			if (els.length) { caseColor = data?.color || ""; return els; }
+		} catch { /* not valid: treat as no case study */ }
 		// craft: one dot per year, at the first card of that year (rough: the cards are laid out in rows, so a year starts about there)
 		const yearCards = Array.from(document.querySelectorAll<HTMLElement>(".craft-card[data-year]")).filter((c) => !c.hidden);
 		if (yearCards.length) {
@@ -80,22 +86,49 @@
 	// the name of a section, for the hover bubble
 	function labelOf(el: HTMLElement, i: number): string {
 		if (el.dataset.year) return el.dataset.year;                       // craft: the year
-		const toc = document.querySelector(`.toc-link[data-target="${el.id}"]`)?.textContent?.trim();
-		const t = toc || el.querySelector(".works-list-row__title, .meta-project-title")?.textContent?.trim();
+		const t = caseLabels.get(el) || el.querySelector(".works-list-row__title, .meta-project-title")?.textContent?.trim();
 		return t || `Section ${i + 1}`;
 	}
+	const menuEl = () => document.querySelector<HTMLElement>("#scroll-rail .scroll-rail__menu");
+	let hoverOff = false;                                               // the card was closed on purpose (an item picked, Escape): hovering does not reopen it until the pointer has left the rail
+	const closeMenu = (onPurpose = false) => { menuEl()?.classList.remove("is-open"); if (onPurpose) hoverOff = true; };
+	const toggleMenu = () => menuEl()?.classList.toggle("is-open");
+	const openMenu = () => menuEl()?.classList.add("is-open");
+	let pin = -1;                                                       // the section you picked (list or dot): it is the current one until you scroll or press a key yourself (the page can shift a little under the scroll as images load, which would otherwise leave the one before it lit)
+	const scrollToSection = (el: HTMLElement) => {
+		const up = 70;                                                      // lands a little past the middle, so the section is the current one even if the page shifts a little as images load
+		if (w.lenis) w.lenis.scrollTo(el, { offset: -innerHeight / 2 + el.offsetHeight / 2 + up, duration: 1.2 });
+		else scrollTo({ top: el.getBoundingClientRect().top + scrollY - innerHeight / 2 + el.offsetHeight / 2 + up, behavior: "smooth" });
+	};
 	function syncSections() {
 		const p = parts(); if (!p) return;
 		const next = findSections();
 		if (next.length === sections.length && next.every((el, i) => el === sections[i])) return;
 		sections = next; dotEls = []; lastActive = -2; p.dots.textContent = "";
 		p.rail.classList.toggle("has-sections", sections.length > 0);
+		const isToc = sections.length > 0 && sections.every((el) => caseLabels.has(el));
+		p.rail.classList.toggle("has-toc", isToc);                         // case study: the rail also shows the section list, and is kept on a phone
+		const menu = menuEl();
+		if (menu) {                                                        // the section list: one row per section of the case study (an orange pill and bold for the current one)
+			menu.textContent = "";
+			menu.style.setProperty("--toc-active-color", caseColor || "var(--accent-secondary)");
+			if (isToc) sections.forEach((el, i) => {
+				const li = document.createElement("li"), b = document.createElement("button");
+				b.type = "button"; b.className = "scroll-rail__item";
+				b.innerHTML = '<span class="scroll-rail__pill-wrap"><span class="scroll-rail__pill"></span></span>';
+				const t = document.createElement("span"); t.className = "scroll-rail__item-text"; t.textContent = labelOf(el, i); b.append(t);
+				b.addEventListener("click", () => { play("select"); pin = i; scrollToSection(el); closeMenu(true); update(); });
+				li.append(b); menu.append(li);
+			});
+		}
 		sections.forEach((el, i) => {
 			const d = document.createElement("button");
 			d.type = "button"; d.className = "scroll-rail__dot"; d.tabIndex = -1;
 			d.dataset.label = labelOf(el, i);
-			d.addEventListener("click", () => {
+			d.addEventListener("click", (e) => {
+				if ((e as PointerEvent).pointerType !== "mouse" && p.rail.classList.contains("has-toc")) { play("select", { emphasis: "subtle" }); toggleMenu(); return; }   // touch / pen: the dots open the list
 				play("select");
+				if (p.rail.classList.contains("has-toc")) { pin = i; update(); }
 				const goTo = () => w.lenis
 					? w.lenis.scrollTo(el, { offset: -innerHeight / 2 + el.offsetHeight / 2, duration: 1.2 })
 					: el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -133,7 +166,9 @@
 				const T = scrollY + innerHeight / 2;
 				sections.forEach((s, i) => { const r = s.getBoundingClientRect(); if (r.top + scrollY + r.height / 2 <= T) active = i; });
 			}
+			if (pin >= 0 && pin < sections.length && !isList) active = pin;
 			dotEls.forEach((d, i) => d.classList.toggle("is-active", i === active));
+			menuEl()?.querySelectorAll(".scroll-rail__item").forEach((it, i) => it.classList.toggle("is-active", i === active));
 			if (active !== lastActive) {                                      // each dot lighting up: a lighter select
 				if (lastActive !== -2 && active >= 0 && performance.now() - lastTick > 60) { play("select", { emphasis: "subtle" }); lastTick = performance.now(); }
 				lastActive = active;
@@ -173,7 +208,9 @@
 		ro = new ResizeObserver(update);                                  // the page grew or shrank (images, filters)
 		ro.observe(document.body);
 		sections = []; dotEls = []; p.dots.textContent = "";                // the dots of the page we left go; update() builds this page's
-		p.rail.classList.remove("has-sections");
+		pin = -1;
+		p.rail.classList.remove("has-sections", "has-toc");
+		closeMenu();
 		tipEl?.classList.remove("is-on");
 		update();
 		setTimeout(update, 300);                                           // after images and fonts settle
@@ -185,6 +222,10 @@
 		const p = parts(); if (!p || p.rail.dataset.bound) return;
 		p.rail.dataset.bound = "1";
 		const { rail, groove, thumb, dots } = p;
+		["wheel", "touchstart", "keydown"].forEach((t) => addEventListener(t, (e) => { if (pin >= 0 && !(t === "keydown" && (e as KeyboardEvent).key === "Escape")) { pin = -1; update(); } }, { passive: true }));   // your own scrolling takes over again
+		document.addEventListener("pointerdown", (e) => { if (!(e.target as HTMLElement).closest?.("#scroll-rail")) closeMenu(); }, true);   // a tap anywhere else closes the list
+		document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(true); });
+		// (a mouse gets the one-name bubble beside the dot it hovers, as on the home page and craft; the section list card is for touch / pen: tap the dots)
 
 		// the bubble: it sits left of the capsule, level with the dot you hover, its tail pointing at it
 		const tip = rail.querySelector<HTMLElement>(".scroll-rail__bubble")!;
@@ -205,7 +246,7 @@
 		};
 		dots.addEventListener("pointerover", (e) => {
 			const d = (e.target as HTMLElement).closest<HTMLElement>(".scroll-rail__dot");
-			if (d) showTip(d);
+			if (d && !matchMedia("(max-width: 768px)").matches) showTip(d);
 		});
 		dots.addEventListener("pointerleave", () => { if (!KEEP_OPEN) tip.classList.remove("is-on"); });
 		showTipFn = showTip; tipEl = tip;
@@ -245,7 +286,7 @@
 		top: 50%;
 		translate: 0 -50%;
 		transform: translateY(calc(var(--rail-lift, 0px) * -1));          /* set by the script: up out of the footer's way */
-		z-index: 9000;
+		z-index: 15000;                                                   /* above a case study's sidebar column (10000), which the rail sits over on a wide screen; under the header (20000) */
 		width: 28px;
 		box-sizing: border-box;
 		display: none;
@@ -293,6 +334,28 @@
 	.scroll-rail__bubble.is-on { opacity: 1; scale: 1; }
 
 	@media (max-width: 700px) { .scroll-rail { right: 23px; width: 26px; } .scroll-rail__groove { height: 162px; } }
-	@media (max-width: 768px) { .scroll-rail { display: none !important; } }   /* no scroll rail on a phone */
+	/* a case study's section list: left of the capsule, opened by hovering the rail (mouse) or tapping its dots (touch). The current section has the accent-coloured pill and bold text. */
+	.scroll-rail__menu { display: none; }
+	.scroll-rail.has-toc .scroll-rail__menu {
+		display: block; list-style: none; margin: 0; padding: 14px 16px 14px 14px;
+		position: absolute; right: calc(100% + 10px); top: 50%; translate: 0 -50%; transform-origin: right center;
+		width: max-content; max-width: calc(100vw - 110px); max-height: 70vh; overflow-y: auto; box-sizing: border-box;
+		background: var(--bg-primary, #f3f2ee); color: var(--text-primary, #1a1a1a); border: 1px solid var(--border-subtle, rgba(0,0,0,.1)); border-radius: 14px;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 10px 28px rgba(0, 0, 0, 0.18);
+		opacity: 0; scale: 0.92; pointer-events: none; transition: opacity 0.15s ease, scale 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+	.scroll-rail.has-toc .scroll-rail__menu.is-open { opacity: 1; scale: 1; pointer-events: auto; }   /* (as specific as the closed rule above, or this never wins) */
+	.scroll-rail:has(.scroll-rail__menu.is-open) { opacity: 1; }          /* (the card is inside the rail: no see-through while it is open) */
+	.scroll-rail__item { display: flex; align-items: center; gap: 14px; width: 100%; padding: 6px 0; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; -webkit-tap-highlight-color: transparent; }
+	.scroll-rail__pill-wrap { display: flex; align-items: center; justify-content: center; flex: none; width: 8px; height: 20px; }
+	.scroll-rail__pill { display: block; width: 5px; height: 5px; border-radius: 2.5px; background: var(--text-muted, #8a8a86); opacity: 0.35; transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, opacity 0.25s ease; }
+	.scroll-rail__item-text { font: 500 19px/1.2 "Bricolage Grotesque", sans-serif; opacity: 0.4; transition: opacity 0.25s ease; }
+	.scroll-rail__item:hover .scroll-rail__item-text { opacity: 0.75; }
+	.scroll-rail__item.is-active .scroll-rail__pill { height: 18px; opacity: 1; background: var(--toc-active-color, var(--accent-secondary)); }
+	.scroll-rail__item.is-active .scroll-rail__item-text { opacity: 1; font-weight: 600; }
+	@media (max-width: 768px) {
+		.scroll-rail.has-toc .scroll-rail__bubble { display: none; }       /* a phone has the list card instead of the bubble */
+		.scroll-rail:not(.has-toc) { display: none !important; }            /* a phone: the rail only on a case study */
+	}
 	@media print { .scroll-rail { display: none !important; } }
 </style>

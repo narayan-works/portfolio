@@ -1,0 +1,41 @@
+/* Slide-only styles for the "Entering" live slide: the panel, the Chrome context menu, and the callouts.
+   The popup itself is styled by popup.css (a scoped copy of extension/styles.css). */
+
+.dk-panel { position: absolute; overflow: visible; color: #fff; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; user-select: none; }
+
+/* Chrome context menu */
+.dk-menu { position: absolute; left: 0; bottom: 0; display: none; width: 250px; padding: 6px 0; background: #26282c; border: 1px solid #3a3d42; border-radius: var(--dk-r, 10px); box-shadow: inset 0 2px 0 rgba(255,255,255,.2), inset 2px 0 0 rgba(255,255,255,.09), inset 0 -2px 0 rgba(0,0,0,.65), inset -2px 0 0 rgba(0,0,0,.4), 0 10px 36px rgba(0,0,0,.35); font-size: 13px; line-height: 1; }
+.dk-row { display: flex; align-items: center; justify-content: space-between; height: 24px; margin: 0 5px; padding: 0 12px; border-radius: 6px; color: #fff; cursor: default; }
+.dk-row.dim { color: #7d8085; }
+.dk-row.bar span { display: block; height: 18px; background: #33363b; border-radius: 3px; }
+.dk-row.bar { cursor: default; }
+.dk-row .chev { font-size: 18px; color: #c9cbd0; }
+.dk-sep { height: 1px; margin: 4px 0; background: #3a3d42; }
+.dk-menu { transition: opacity .25s ease; }
+.dk-menu.open { display: block; }
+.dk-menu.dimmed { opacity: .35; pointer-events: none; }
+.dk-row.dot.picked { background: #1a5fd6; }
+.dk-row:not(.dim):not(.bar):hover { background: #1a5fd6; }
+.dk-row.dot { justify-content: flex-start; gap: 8px; padding-left: 8px; }
+.dk-ico { width: 15px; height: 15px; border-radius: 50%; background: #fff; display: grid; place-items: center; flex-shrink: 0; }
+.dk-ico i { width: 7px; height: 7px; border-radius: 50%; background: #111; }
+
+/* Callouts */
+.dk-co { position: absolute; pointer-events: none; z-index: 2147483647; }
+.dk-co-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #34b868; }
+.dk-co-line { position: absolute; width: 2px; margin-left: -1px; background: #34b868; }
+.dk-co-lab { position: absolute; padding: 7px 11px; background: #fff; color: #5a5a5a; border: 1px solid rgba(17,17,17,.3); font-weight: 800; font-size: 15px; line-height: 18px; letter-spacing: -.01em; white-space: nowrap; }
+.dk-co.hide { display: none; }
+
+/* Hint */
+.dk-hint { position: absolute; right: 22px; bottom: 16px; font-size: 13px; font-weight: 600; color: rgba(0,0,0,.45); pointer-events: none; }
+
+/* Minimal scrollbar for the popup's dropdown lists: thin, rounded, no track */
+.dt-popup-root .dt-menu { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.28) transparent; }
+.dt-popup-root .dt-menu::-webkit-scrollbar { width: 6px; }
+.dt-popup-root .dt-menu::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }
+.dt-popup-root .dt-menu::-webkit-scrollbar-thumb { background: rgba(255,255,255,.28); border-radius: 3px; border: 1px solid transparent; background-clip: padding-box; }
+.dt-popup-root .dt-menu::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.5); background-clip: padding-box; }
+
+/* compact tag for the one that sits on the menu row */
+.dk-co-lab.sm { padding: 2px 6px; font-size: 12px; line-height: 15px; border-width: 1.5px; }

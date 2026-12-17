@@ -1,0 +1,194 @@
+---
+title: "Dot Threads 2"
+description: "A shipped Chrome extension that rethinks bookmarking to also save the context around it, told through its five interactions."
+homeDescription: "A Chrome extension, rethinks **bookmarking** by capturing **why you saved something**."
+category: "web-ux"
+order: 1
+heroImage: "/assets/projects/dot-threads/hero-dothreads.gif"
+tags: ["Knowledge Tools", "Shipped", "Chrome Extension"]
+bentoSize: "medium"
+meta:
+  Role: "Product Designer"
+  Duration: "6 Weeks"
+  Year: "2025"
+  Advisor: "Nik Martelaro"
+  Focus: "Knowledge Tools, Spatial Graphs"
+sections:
+  - id: "problem"
+    label: "Why build it?"
+  - id: "northstar"
+    label: "The one rule"
+  - id: "interactions"
+    label: "The interactions"
+  - id: "outcome"
+    label: "What came out of it?"
+ctaUrl: "https://chromewebstore.google.com/detail/dotthreads/lecgoimdckmlkkfniojcjpfabfgoaijb?hl=en-US"
+ctaText: "Try the extension out"
+---
+
+import ProjectSection from '../../components/ProjectSection.astro';
+import FullWidthImage from '../../components/FullWidthImage.astro';
+import LoopVideo from '../../components/LoopVideo.astro';
+import PainScroll from '../../components/PainScroll.astro';
+import GapsCallout from '../../components/GapsCallout.astro';
+import EncodingLegend from '../../components/EncodingLegend.astro';
+import InteractionRow from '../../components/InteractionRow.astro';
+import DotKitDemo from '../../components/dotkit/DotKitDemo.tsx';
+
+<div slot="intro">
+    <p>
+        Dot Threads is a Chrome extension that rethinks bookmarking. You save a page the way you always have, with a right-click, and connect it to what it relates to. Your saves become a web you can see, instead of a folder you have to remember.
+    </p>
+</div>
+
+<PainScroll title="The Problem" id="problem" />
+
+<ProjectSection title="The Problem" id="problem-rabbit-hole" hideTitle={true}>
+    <h2 class="left-align">Where do I save them?</h2>
+    <p class="left-align half-width">
+        Here's an example from mine. I was researching for my thesis when I found a project with a lot of people on it, now working in prominent places: CMU alumni at Google and Apple, a professor running his own lab, my own research lead. I wanted to save all of them. But where? CMU? Design? Companies? They belong to every folder. What connects them isn't a folder, it's the relationships between them.
+    </p>
+</ProjectSection>
+
+<LoopVideo src="/assets/projects/dot-threads-2/the_search.mp4" width={1740} height={1074} caption="The rabbit hole: five people, one thread, no folder that fits" fullBleedMobile={true} constrain={false} />
+
+<ProjectSection title="The Problem" id="problem-solution" hideTitle={true}>
+    <h2 class="left-align">What if saving was just linking?</h2>
+    <p class="left-align half-width">
+        Imagine saving a page and linking it to the pages it relates to, and the web builds itself. That's what I built. Before building it, I wanted to know if this was only me, so I asked about a dozen students, designers, faculty, researchers and engineers, using an AI interviewer instead of a form so it could follow up on what they said. Two gaps kept coming up.
+    </p>
+</ProjectSection>
+
+<LoopVideo src="/assets/projects/dot-threads-2/the_solution.mp4" width={1740} height={1074} caption="Dot Threads: save once, link it, and the graph forms" fullBleedMobile={true} constrain={false} />
+
+<ProjectSection title="The Problem" id="problem-gaps" hideTitle={true}>
+    <GapsCallout
+        title="So, here are two gaps:"
+        items={[
+            { icon: "☝️", heading: "High cognitive load", body: "Overwhelming organizational choices at the point of saving." },
+            { icon: "✌️", heading: "Fragmented context", body: "No preservation of relationships between related bookmarks." },
+        ]}
+    />
+</ProjectSection>
+
+<ProjectSection title="The one rule" id="northstar">
+    <h2 class="left-align">Saving must never get harder.</h2>
+    <p class="left-align half-width">
+        The first gap set the rule for everything after it: don't break the mental model people already have. Right-click, save, saved. That's the entire cost of entry. Everything smart happens after the save, never during it.
+    </p>
+    <h2 class="left-align" style="margin-top: 2rem !important;">From Memex to five interactions</h2>
+    <p class="left-align half-width">
+        The second gap, fragmented context, pointed back to Vannevar Bush's 1945 Memex and its associative trails: recording, storing, displaying, selecting, sharing. Each one became an interaction in the browser. Grouped by where they happen, they sit on the page, on a dot, and across the world of dots.
+    </p>
+</ProjectSection>
+
+<FullWidthImage src="/assets/projects/dot-threads/approach-2.png" height="450px" caption="Memex's core elements, mapped one by one to dot.threads" fullBleedMobile={true} constrain={false} />
+
+<ProjectSection title="The interactions" id="interactions">
+    <h2 class="left-align">Five interactions, three places</h2>
+    <p class="left-align half-width">
+        Each interaction below pairs the recording with the annotated breakdown. Where it helps, you can use the real UI.
+    </p>
+</ProjectSection>
+
+<InteractionRow
+    id="entering"
+    title="Entering"
+    phase="PAGE"
+    lead="How do you capture a link without breaking your flow?"
+    gif="/assets/projects/dot-threads/right-click.gif"
+    drawing="/assets/projects/dot-threads/entering.png"
+    caption="Entering: right-click, add to dot.threads, connect, save"
+    body={`Right-click, Add to dot.threads. The title is editable, you pick a type, and you connect it to the dots it relates to. Same gesture as a bookmark, plus one extra decision, and it's the one that matters.`}
+>
+    <div slot="live"><DotKitDemo demo="entering" height={460} hint="Right-click anywhere" label="Interactive demo: right-click to save a dot" client:visible /></div>
+</InteractionRow>
+
+<InteractionRow
+    id="web-of-info"
+    title="Web of info"
+    phase="DOT"
+    lead="How do you show how your saves relate?"
+    gif="/assets/projects/dot-threads/viewing.gif"
+    drawing="/assets/projects/dot-threads/web of info.png"
+    caption="Web of info: proximity is relatedness, and any dot can become the hero"
+    body={`A canvas where proximity means relatedness. Click any dot and it becomes the hero: it travels to the centre and everything else re-forms around it in tiers. The links you made when saving come first, and the ones you never made turn up through the dots you already connected.`}
+>
+    <EncodingLegend slot="extra" />
+    <div slot="live"><DotKitDemo demo="threads" height={520} hint="Click any dot" label="Interactive demo: click a dot to make it the hero" client:visible /></div>
+</InteractionRow>
+
+<InteractionRow
+    id="cataloguing"
+    title="Cataloguing"
+    phase="DOT"
+    lead="How do you keep the reason you saved something?"
+    gif="/assets/projects/dot-threads/editing.gif"
+    drawing="/assets/projects/dot-threads/catalouging.png"
+    caption="Cataloguing: notes, types and the original page, all editable later"
+    body={`Open a dot to add notes, change its type, or jump back to the original page from its hero image. Nothing is locked at save time, so if you want a new type like "Lab", add it and it's saved.`}
+>
+</InteractionRow>
+
+<InteractionRow
+    id="browsing"
+    title="Browsing"
+    phase="WORLD"
+    lead="How do you move around without folders?"
+    gif="/assets/projects/dot-threads/hero-section.gif"
+    drawing="/assets/projects/dot-threads/browsing.png"
+    caption="Browsing: follow the links, or use the list, in the same place"
+    body={`Click a node to see its connections, hover to preview, zoom to change the level of detail. A big graph can get overwhelming, so a traditional list sits beside it: two ways to find the same dot without splitting them into separate places.`}
+>
+    <div slot="live"><DotKitDemo demo="browsing" height={560} label="Interactive demo: browse the graph and the list" client:visible /></div>
+</InteractionRow>
+
+<InteractionRow
+    id="sharing"
+    title="Sharing"
+    phase="WORLD"
+    lead="How do you share research without a cloud?"
+    gif="/assets/projects/dot-threads/sharing.gif"
+    drawing="/assets/projects/dot-threads/sharing.png"
+    caption="Sharing: export a thread as a file, import it into your own world"
+    body={`Export a thread from a dot's page and you get a file. Whoever imports it gets the research already connected, with no list of links to decode. Saves stay in each person's own Chrome, and dot.threads is only the visualization layer on top. <a href="https://github.com/narayan-works/dot.threads" target="_blank" rel="noopener noreferrer">Source on GitHub</a>.`}
+>
+</InteractionRow>
+
+<FullWidthImage
+    src="/assets/projects/dot-threads/artifacts.png"
+    caption="Inside the world: every touchpoint on one design system, with the same panels, tags and graph"
+    constrain={false}
+    fullBleedMobile={true}
+/>
+
+<ProjectSection title="Outcome" id="outcome">
+    <h2 class="left-align">Shipped, then reshaped by its users</h2>
+    <p class="left-align half-width">
+        Dot Threads is live on the Chrome Web Store with active users. The first interface proved the core idea, saved links as connected dots. Real feedback shaped everything around it.
+    </p>
+    <FullWidthImage src="/assets/projects/dot-threads/chrome-store.png" height="400px" caption="Chrome Web Store listing" fullBleedMobile={true} constrain={true} class="left-align" />
+</ProjectSection>
+
+<FullWidthImage src="/assets/projects/dot-threads/Old interface.png" height="420px" caption="Before feedback: save dots, search, see what a dot is, export" fullBleedMobile={true} constrain={false} />
+<FullWidthImage src="/assets/projects/dot-threads/after-feedback.gif" caption="After feedback: a list view, notes, and a world map" fullBleedMobile={true} constrain={false} />
+
+<ProjectSection title="Outcome" id="outcome-learnings" hideTitle={true}>
+    <h2 class="left-align">What the feedback added</h2>
+    <p class="left-align half-width">
+        <strong>List view.</strong> The graph got overwhelming, so there's a second way to find a dot.<br />
+        <strong>Notes.</strong> People needed a place to keep the why behind a link.<br />
+        <strong>World map.</strong> They wanted to know where a dot sits in the bigger picture.
+    </p>
+    <h2 class="left-align" style="margin-top: 2rem !important;">What I learned</h2>
+    <p class="left-align half-width">
+        <strong>Continuity of information beats minimalism.</strong> Users wanted the context kept, not hidden.<br />
+        <strong>Feedback loops beat my favourite children.</strong> Features I thought were essential gave way to what the product actually needed.<br />
+        <strong>Execution trade-offs shorten the loop.</strong> Giving up ideas that hit real architectural limits brought designing and building closer together.
+    </p>
+    <p class="left-align half-width" style="margin-top: 1.5rem !important;">
+        I built this end to end with AI, which taught me a way of working I call <em>holding the intent</em>: delegate the tasks, build in constraints early, verify the result, and keep ownership of every idea.
+    </p>
+</ProjectSection>
+
+<FullWidthImage src="/assets/projects/dot-threads-2/moving_forward.webp" caption="Holding the intent: delegation, constraints, verification" fullBleedMobile={true} constrain={false} />

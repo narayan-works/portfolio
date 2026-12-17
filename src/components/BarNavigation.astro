@@ -2,14 +2,11 @@
 import ThemeToggle from "./ThemeToggle.astro";
 // Experimental "bar" header.
 //  - Persisted across page navigations (transition:persist), so it never
-//    reloads or flashes; link states + split state are synced client-side.
-//  - On case-study pages (/works/<slug>) the single bar splits, amoeba-style,
-//    into a logo pill (left) and a links pill (right). A goo (blur+threshold)
-//    filter on the background layer makes the neck pinch off and re-merge.
+//    reloads or flashes; link states are synced client-side.
+//  - The same single bar on every page (case studies included): it never splits.
 // Rendered alongside the classic HomeNavigation by SiteNav.astro.
 import SiteGhost from "./ghost3d/behavior/SiteGhost.tsx";
 const path = Astro.url.pathname;
-const isCaseStudy = /^\/works\/[^/]+/.test(path);
 const links = [
 	{ label: "Work", href: "/#works", match: "/works/" },
 	{ label: "About", href: "/about", match: "/about" },
@@ -40,28 +37,13 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 <header
 	class="bar-navigation"
 	id="bar-navigation"
-	data-split={isCaseStudy ? "true" : "false"}
+	data-wide={/^\/works\/[^/]+/.test(path) ? "true" : "false"}
 	transition:persist="bar-navigation"
 	transition:animate="none"
 >
-	<svg class="bar-goo-defs" width="0" height="0" aria-hidden="true" focusable="false">
-		<defs>
-			<filter id="bar-goo" x="-5%" y="-50%" width="110%" height="200%" color-interpolation-filters="sRGB">
-				<feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur"></feGaussianBlur>
-				<feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="goo"></feColorMatrix>
-				<feComposite in="SourceGraphic" in2="goo" operator="over"></feComposite>
-			</filter>
-		</defs>
-	</svg>
 
-	<!-- Background shapes (goo filtered): logo blob, neck, links blob -->
-	<div class="bar-bg" aria-hidden="true">
-		<span class="bg-l"></span>
-		<span class="bg-ml"></span>
-		<span class="bg-gap"></span>
-		<span class="bg-neck"></span>
-		<span class="bg-r"></span>
-	</div>
+	<!-- Background: one plain grey bar behind the whole header, so it can never open a gap -->
+	<div class="bar-bg" aria-hidden="true"></div>
 
 	<!-- Content (not filtered) -->
 	<div class="bar-content">
@@ -86,8 +68,6 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		</div>
 
 		<nav class="bar-slot bar-slot--r bar-nav-links" aria-label="Primary">
-			<span class="bar-screw bar-screw--rtl" aria-hidden="true"></span>
-			<span class="bar-screw bar-screw--rbl" aria-hidden="true"></span>
 			<span class="bar-screw bar-screw--tr" aria-hidden="true"></span>
 			<span class="bar-screw bar-screw--br" aria-hidden="true"></span>
 			{
@@ -122,7 +102,19 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		const nav = document.getElementById("bar-navigation");
 		if (!nav) return;
 		const p = location.pathname;
-		nav.dataset.split = String(/^\/works\/[^/]+/.test(p));
+		// A case study: the bar is as wide as its column. It has to *ease* there, so the bar is first put back in the state it was last in (the swap can leave the new page's
+		// value on it already, or a freshly re-attached element with no earlier style), a layout read pins that as the starting point, and only then does it take the new value:
+		// the width, the grey fill and the handles are all one element, so they grow together.
+		const wide = String(/^\/works\/[^/]+/.test(p));
+		const was = (window as any).__barWide ?? nav.dataset.wide ?? wide;
+		if (was !== wide) {
+			nav.dataset.wide = was;
+			void nav.offsetWidth;
+			requestAnimationFrame(() => { nav.dataset.wide = wide; });
+		} else {
+			nav.dataset.wide = wide;
+		}
+		(window as any).__barWide = wide;
 		nav.querySelectorAll<HTMLAnchorElement>(".bar-nav-link[data-match]").forEach((a) => {
 			a.classList.toggle("is-active", p.startsWith(a.dataset.match || "\0"));
 		});
@@ -171,7 +163,7 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		});
 	}
 
-	// While the window is being resized the bar must follow it exactly: its width/margin transitions (0.8s, for the split) would otherwise chase every
+	// While the window is being resized the bar must follow it exactly: its width/margin transitions (0.8s) would otherwise chase every
 	// resize step and look jittery. `data-resizing` on <html> switches them off (see the CSS) until the resize has been still for a moment.
 	let resizeTimer = 0;
 	function onWindowResize() {
@@ -284,6 +276,11 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		transition: width 0.8s var(--ease);
 	}
 
+	/* A case study: the same bar, widened (it eases out on arriving and back in on leaving, since the header persists) to the width of the page's column: 750px, or the screen less the page's 20px side padding when that is narrower. */
+	.bar-navigation[data-wide="true"] {
+		--header-width: min(750px, calc(100vw - 40px));
+	}
+
 	/* while the window is being resized the bar follows it with no easing (no 0.8s chasing) */
 	:global(html[data-resizing]) .bar-navigation,
 	:global(html[data-resizing]) .bar-slot--l,
@@ -297,109 +294,12 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		--bar-screw: rgba(218, 221, 208, 0.35);
 	}
 
-	/* Split: bar spans the page (16px each side); neck pinches off */
-	.bar-navigation[data-split="true"] {
-		width: calc(100% - 40px);
-	}
-
-	/* Desktop case study: the links pill stretches to exactly the sidebar's
-	   content box (320px sidebar - 1px border - 2 x 20px padding). */
-	@media (min-width: 1025px) {
-		.bar-navigation[data-split="true"] {
-			--links-w: 279px;
-		}
-	}
-
-	.bar-goo-defs {
-		position: absolute;
-		width: 0;
-		height: 0;
-		pointer-events: none;
-	}
-
-	/* ---- background shapes ---- */
+	/* ---- background: one plain bar (it used to be five stretchy goo-filtered blobs, which could open a gap when the bar widened) ---- */
 	.bar-bg {
 		position: absolute;
 		inset: 0;
-		display: flex;
-		align-items: center;
-		filter: url(#bar-goo);
-		pointer-events: none;
-	}
-	.bg-l,
-	.bg-ml,
-	.bg-neck,
-	.bg-r {
-		display: block;
 		background: var(--bar-bg);
-		height: 41px;
-		transition:
-			height 0.6s var(--ease),
-			border-radius 0.6s var(--ease);
-	}
-	.bg-l {
-		flex: 0 0 46px;
-		border-radius: 0;
-		transition:
-			flex-basis 0.8s var(--ease),
-			height 0.6s var(--ease),
-			border-radius 0.6s var(--ease);
-	}
-	.bg-r {
-		flex: 0 0 var(--links-w);
-		border-radius: 0;
-		transition:
-			flex-basis 0.8s var(--ease),
-			height 0.6s var(--ease),
-			border-radius 0.6s var(--ease);
-	}
-	/* Splitting is a cell dividing, at the point where the links pill begins: notches close in from the top and bottom (the neck piece loses its height, and the blur+threshold
-	   filter rounds the notches off), the waist thins to nothing, and only then do the two parts move apart (the gap opens, the left part runs back into its side). Merging runs it
-	   backwards: the parts come together first, then the waist fills back in. Nothing is ever stretched out into a long thin strip. */
-	/* The left part has an exact width of its own (everything that is not the logo pill, the waist and the links pill) and the gap takes whatever the bar has beyond that. So when the
-	   bar widens, the extra width goes into the gap, never into the left part, and the left part only ever shrinks (no swelling first, no bounce). */
-	.bg-ml {
-		flex: 0 0 calc(var(--header-width) - 46px - 20px - var(--links-w));
-		min-width: 0;
-		border-radius: 0;
-		transition:
-			flex-basis 0.8s var(--ease),
-			height 0.6s var(--ease),
-			border-radius 0.6s var(--ease);
-	}
-	.bg-gap {
-		flex: 1 1 0;
-		min-width: 0;
-	}
-	.bg-neck {
-		flex: 0 0 20px;
-		/* merging: the waist fills back in once the two parts have met */
-		transition: height 0.3s var(--ease) 0.55s;
-	}
-	.bar-navigation[data-split="true"] .bg-l,
-	.bar-navigation[data-split="true"] .bg-r {
-		border-radius: 0;
-	}
-	/* Split: the logo pill is cut off at the split and draws itself into it (its width runs to nothing, towards the neck) instead of fading where it stands; the logo is left free */
-	.bar-navigation[data-split="true"] .bg-l {
-		flex-basis: 0;
-	}
-	.bar-navigation[data-split="true"] .bg-ml {
-		flex-basis: 0;
-		border-radius: 0;
-	}
-	.bar-navigation[data-split="true"] .bg-neck {
-		height: 0;
-		transition: height 0.5s var(--ease);
-	}
-	/* the pinch comes first: everything else waits a moment (0.1s) so the notches are already closing in when the two parts start to move apart */
-	.bar-navigation[data-split="true"],
-	.bar-navigation[data-split="true"] .bar-slot--l,
-	.bar-navigation[data-split="true"] .bar-slot--r,
-	.bar-navigation[data-split="true"] .bg-l,
-	.bar-navigation[data-split="true"] .bg-ml,
-	.bar-navigation[data-split="true"] .bg-r {
-		transition-delay: 0.1s;
+		pointer-events: none;
 	}
 
 	/* ---- content ---- */
@@ -426,13 +326,6 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 	.bar-slot--l .bar-screw {
 		transition: opacity 0.3s ease;
 	}
-	.bar-navigation[data-split="true"] .bar-slot--l .bar-screw {
-		opacity: 0;
-	}
-	.bar-navigation[data-split="true"] .bar-slot--l {
-		/* visible ghost ~20px from the page edge, same as the sidebar padding */
-		margin-left: -14px;
-	}
 	.bar-slot--r {
 		box-sizing: border-box;
 		width: var(--links-w);
@@ -456,23 +349,8 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 	.bar-screw--bl { bottom: -4px; left: -4px; }
 	.bar-screw--tr { top: -4px; right: -4px; }
 	.bar-screw--br { bottom: -4px; right: -4px; }
-	/* the links pill's own LEFT corners: only there once the bar has split (merged, that edge is the middle of the bar) */
-	.bar-screw--rtl { top: -4px; left: -4px; }
-	.bar-screw--rbl { bottom: -4px; left: -4px; }
-	.bar-screw--rtl,
-	.bar-screw--rbl {
-		opacity: 0;
-		transition: opacity 0.25s ease;
-	}
-	.bar-navigation[data-split="true"] .bar-screw--rtl,
-	.bar-navigation[data-split="true"] .bar-screw--rbl {
-		opacity: 1;
-		transition-delay: 0.1s;
-	}
-
-	/* the edge: round the whole bar while it is one piece; once it splits, the links pill gets its own box (they cross-fade as the waist pinches) */
-	.bar-content::after,
-	.bar-slot--r::after {
+	/* the edge: a 1px line round the whole bar */
+	.bar-content::after {
 		content: "";
 		position: absolute;
 		inset: 0;
@@ -482,17 +360,6 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 		pointer-events: none;
 		transition: opacity 0.25s ease;
 	}
-	.bar-slot--r::after {
-		opacity: 0;
-	}
-	.bar-navigation[data-split="true"] .bar-content::after {
-		opacity: 0;
-	}
-	.bar-navigation[data-split="true"] .bar-slot--r::after {
-		opacity: 1;
-		transition-delay: 0.1s;
-	}
-
 	.bar-nav-logo {
 		position: relative;
 		width: 30px;
@@ -583,17 +450,27 @@ const isActive = (m?: string) => !!m && path.startsWith(m);
 	.bar-navigation .bar-theme :global(#theme-toggle svg) { width: 12px; height: 12px; }
 
 	@media (max-width: 600px) {
-		.bar-slot--r { padding: 0 14.5px 0 14px; gap: 12px; }
 		.bar-nav-link { font-size: 12.5px; }
+
+		.bar-slot--l { position: relative; z-index: 2; }
+		.bar-slot--r {
+			position: absolute;
+			left: 0;
+			right: 0;
+			width: auto;
+			padding: 0;
+			gap: 12px;                        /* the same 12px between the links as the bar had before (the home page's spacing) */
+			justify-content: center;          /* the links sit in the middle of the full-width bar */
+			pointer-events: none;              /* (the slot lies over the ghost's end of the bar: only the links take taps) */
+		}
+		.bar-slot--r > * { pointer-events: auto; }
+		.bar-slot--r .bar-nav-link { margin: 0; }
+		/* the theme toggle leaves the row: it sits at the right end of the bar, so the links are centred on their own */
+		.bar-slot--r .bar-theme { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); margin: 0; }
 	}
 
 	@media (prefers-reduced-motion: reduce) {
 		.bar-navigation,
-		.bg-l,
-		.bg-ml,
-		.bg-gap,
-		.bg-neck,
-		.bg-r,
 		.bar-slot--r,
 		.bar-slot--l {
 			transition: none;

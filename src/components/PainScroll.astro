@@ -1,0 +1,536 @@
+---
+/**
+ * PainScroll — "We all had this problem": the browser's bookmark bar rebuilt as HTML, played by scrolling.
+ *
+ * Nothing sticks. The stage is ordinary page content; when it is fully on screen the PAGE HOLDS STILL (everything above
+ * it stays exactly where it is) and each scroll gesture (wheel, swipe, space/arrow keys) advances one beat. After the
+ * last beat, once "Where did it go?" has finished retyping, the next gesture releases the page and it scrolls on.
+ * Scrolling up at the first beat releases upwards. Skip button / Esc jump to the end. Reduced-motion: no hold, final frame.
+ *
+ * A beat is a caption plus a visual step. Visual steps are cumulative classes (s1…s7) on the stage, as in the deck:
+ *   1 top bracket · 2 folder menu opens · 3 bracket + arrow, with the "x12" and "x4" circles and the "12 + 4" pill landing with it
+ *   4 nested menu opens · 5 bracket + arrow, with "x15" and the "4 + 15" pill · 7 everything clears and "Google" is retyped
+ * (There is no step 6: the number circles used to be their own beat; they now arrive together with the arrows.)
+ *
+ * Ported from takehomes/doordash/app.js (painHTML) + style.css (.pain*). The markup is generated here at build time.
+ */
+interface Beat {
+    /** The caption shown in the frame for this beat. */
+    text: string;
+    /** Which visual step (0–7) is on screen for this beat. Several beats can share one, e.g. a caption-only beat keeps step 0. */
+    step: number;
+}
+interface Props {
+    /** Section label shown above the stage (e.g. "The Problem") with the full-bleed divider line, styled like ProjectSection's. */
+    title?: string;
+    /** Anchor id for the section (the case-study scroll rail looks sections up by id). */
+    id?: string;
+    /** The sequence, one entry per scroll beat. Steps are cumulative: 1 bracket · 2 folder menu · 3 arrow + "x12" "x4" + pill · 4 nested menu · 5 arrow + "x15" + pill · 7 everything clears and the wordmark retypes. A beat that jumps from 1 to 3 shows the menu and the arrow together. */
+    beats?: Beat[];
+    class?: string;
+}
+const DEFAULT_BEATS: Beat[] = [
+    { text: "We all had this problem.", step: 0 },
+    { text: "Say I want to save a website.", step: 0 },
+    { text: "First, I pick from my bookmarks…", step: 1 },
+    { text: "I open a folder: 12 folders, 4 more inside.", step: 3 },
+    { text: "Then one level deeper: 15 more.", step: 5 },
+    { text: "And later, when I want it back…", step: 7 },
+];
+const { title, id, beats = DEFAULT_BEATS, class: className } = Astro.props;
+
+// ---- the 1779 x 969 canvas, same numbers as the deck ----
+const PW = 1779;
+const PH = 969;
+const FOLDER =
+    '<svg width="16" height="14" viewBox="0 0 16 14"><path d="M1.5 2h4.2l1.6 1.8h7.2v8.2H1.5z" fill="none" stroke="#c9c9c9" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+
+const pe = (cls: string, x: number, y: number, w: number, h: number, inner = "", st = "") =>
+    `<div class="${cls}" style="left:${x}px;top:${y}px${w ? `;width:${w}px` : ""}${h ? `;height:${h}px` : ""}${st}">${inner}</div>`;
+const bar = (x1: number, x2: number, yc: number, ex = "", st = "") => pe("pbar " + ex, x1, yc - 8, x2 - x1, 16, "", st);
+
+const FAV: Record<string, string> = {
+    kpf: '<i class="fv" style="background:#fff;color:#333;font-size:7px">KPF</i>',
+    yel: '<i class="fv" style="background:#111;border:3px solid #f4d03f"></i>',
+    red: '<i class="fv" style="background:#b8322a;border-radius:50%"></i>',
+    am: '<i class="fv" style="background:#fff;color:#000;font-size:9px">AM</i>',
+    blue: '<i class="fv" style="background:#2b35a8;border-radius:50%"></i>',
+    s: '<i class="fv" style="background:#fff;color:#000;font-size:14px">S</i>',
+    oo: '<i class="fv" style="color:#fff;font-size:13px">00</i>',
+    woha: '<i class="fv" style="background:#000;color:#fff;font-size:4px">WOHA</i>',
+    soil: '<i class="fv" style="background:#fff;color:#000;font-size:5px">SO-IL</i>',
+    bg: '<i class="fv" style="color:#555;font-size:8px">BG</i>',
+    tri: '<i class="fv" style="color:#fff;font-size:13px">&#9660;</i>',
+    ig: '<i class="fv" style="background:linear-gradient(45deg,#fdc468,#df4996 55%,#4f5bd5);border-radius:5px"></i>',
+    wht: '<i class="fv" style="background:#fff"></i>',
+    mag: '<i class="fv" style="background:linear-gradient(135deg,#ff1fd1,#2eff5c)"></i>',
+    bolt: '<i class="fv" style="color:#ccc;font-size:13px">&#9889;&#xFE0E;</i>',
+    globe: '<i class="fv" style="background:#bbb;border-radius:50%"></i>',
+    rs: '<i class="fv" style="color:#999;font-size:10px">RS</i>',
+    dc: '<i class="fv" style="background:#1a56c4;color:#fff;font-size:7px;width:14px;height:14px">DC</i>',
+    gm: '<i class="fv" style="color:#ea4335;font-size:15px;font-weight:800">M</i>',
+    sp: '<i class="fv" style="border:2px solid #ddd;border-radius:50%;width:14px;height:14px"></i>',
+    ph: '<i class="fv" style="background:conic-gradient(#ea4335,#fbbc05,#34a853,#4285f4,#ea4335);border-radius:50%;width:14px;height:14px"></i>',
+};
+const pico = (x: number, yc: number, kind: string, ex = "", st = "") =>
+    pe("pico " + ex, x - 9, yc - 9, 18, 18, kind === "folder" ? FOLDER : FAV[kind], st);
+
+let h = "";
+// browser chrome
+h += pe("p-top", 0, 0, PW, 105) + pe("p-bar", 0, 105, PW, 37);
+[[14, 83, "#7a3b3a"], [91, 177, "#7d6a2f"], [185, 267, "#3b4468"], [275, 400, "#56575b"]].forEach((c) => {
+    h += pe("p-chip", c[0] as number, 112, (c[1] as number) - (c[0] as number), 23, "", ";background:" + c[2]);
+});
+h += pe("p-ico", 414, 113, 16, 20, '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ccc" stroke-width="1.5"><rect x="1" y="1" width="5.5" height="5.5"/><rect x="9.5" y="1" width="5.5" height="5.5"/><rect x="1" y="9.5" width="5.5" height="5.5"/><rect x="9.5" y="9.5" width="5.5" height="5.5"/></svg>');
+h += pe("p-sep", 444, 115, 1, 16);
+// bookmark bar: 12 items
+h += pe("p-hover r1m", 790, 109, 65, 28);
+const bm: [number, number, number, string][] = [
+    [468, 483, 528, "folder"], [549, 563, 614, "folder"], [638, 653, 710, "folder"], [734, 749, 783, "folder"], [805, 820, 846, "folder"],
+    [875, 889, 946, "folder"], [971, 985, 1042, "folder"], [1068, 1083, 1118, "folder"], [1135, 1146, 1263, "dc"], [1289, 1301, 1344, "gm"],
+    [1360, 1372, 1488, "sp"], [1514, 1527, 1643, "ph"],
+];
+bm.forEach((b) => {
+    h += pico(b[0], 123, b[3]);
+    h += bar(b[1], b[2], 123);
+});
+h += pe("p-ico", 1737, 112, 18, 20, '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#ccc" stroke-width="1.6"><path d="M2 2l5 5-5 5M7 2l5 5-5 5"/></svg>');
+// new tab page
+h += pe("p-link", 1526, 166, 0, 0, "Gmail") + pe("p-link", 1575, 166, 0, 0, "Images");
+h += pe("p-ico", 1643, 164, 20, 20, '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#6d6e72" stroke-width="1.6"><path d="M7 2h6M8 2v5L3 16h14L12 7V2"/></svg>');
+h += pe("p-dots", 1691, 166, 18, 18) + pe("p-avatar", 1730, 157, 36, 36);
+h += pe("p-google", 0, 262, 1779, 120, '<span class="g-t">Google</span><span class="g-cur"></span>');
+h += pe("p-search", 517, 405, 746, 56, "<span>+</span><em>Ask Google</em>");
+h += pe("p-plus", 866, 591, 48, 48, "+") + pe("p-sc", 790, 655, 200, 20, "Add shortcut");
+// dropdown (4 folders inside the first folder)
+h += pe("p-menu r1m", 790, 137, 265, 138);
+h += pe("p-row-on r1m", 792, 177, 261, 30) + pe("p-chev r1m", 1020, 184, 14, 16, '<svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="#bbb" stroke-width="1.6"><path d="M1.5 1.5L6 6l-4.5 4.5"/></svg>');
+([[162, "kpf", 966], [192, "folder", 966], [222, "yel", 1009], [251, "red", 958]] as [number, string, number][]).forEach((r) => {
+    h += pico(819, r[0], r[1], "r1m") + bar(838, r[2], r[0], "r1m");
+});
+// submenu (15 bookmarks inside the folder)
+h += pe("p-sub r2", 1057, 165, 398, 442);
+const ks = ["am", "yel", "blue", "s", "oo", "woha", "soil", "bg", "tri", "ig", "wht", "mag", "bolt", "globe", "rs"];
+const ends = [1229, 1361, 1243, 1205, 1272, 1215, 1196, 1143, 1346, 1424, 1308, 1215, 1201, 1263, 1257];
+ks.forEach((k, i) => {
+    const yc = 189 + 28 * i;
+    const st = ";--i:" + i;
+    h += pico(1084, yc, k, "r2", st) + bar(1102, ends[i], yc, "r2", st);
+});
+// decision brackets + arrows
+const A1 = "M421 126C421 250 540 330 727 298";
+const A2 = "M775 330C775 500 870 615 996 606";
+h += `<svg class="p-svg" width="${PW}" height="${PH}" viewBox="0 0 ${PW} ${PH}" fill="none">` +
+    '<g class="p-boxes" stroke="#e8553f" stroke-width="3.5">' +
+    '<path class="b0" pathLength="1" d="M453 105V97H1653V105"/>' +
+    '<path class="b1" pathLength="1" d="M796 140H790V277H796"/>' +
+    '<path class="b2" pathLength="1" d="M1066 175H1060V598H1066"/></g>' +
+    '<g class="p-arrows" stroke="#8f2f16" stroke-width="4.5" stroke-linecap="round">' +
+    `<path class="a1" pathLength="1" d="${A1}"/><path class="a2" pathLength="1" d="${A2}"/></g></svg>`;
+const HEAD = '<svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="#8f2f16" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3L16 15L3 27"/></svg>';
+h += pe("p-head h1", 0, 0, 0, 0, HEAD, `;offset-path:path('${A1}')`) + pe("p-head h2", 0, 0, 0, 0, HEAD, `;offset-path:path('${A2}')`);
+h += pe("p-pill a", 401, 243, 0, 40, "Decision making 12 + 4") + pe("p-pill b", 712, 487, 0, 40, "Decision making 4 + 15");
+// numbered circles
+h += pe("p-count c1", 403, 34, 84, 84, "x 12", ";--d:.15s") + pe("p-count c2", 730, 246, 84, 84, "x 4", ";--d:1s") + pe("p-count c3", 999, 570, 84, 84, "x 15", ";--d:1s");
+---
+
+<div id={id} class:list={["ps", { "ps--titled": !!title }, className]} data-pain-scroll data-beats={JSON.stringify(beats)} style={`--ps-ar:${PW} / ${PH};`}>
+    <div class="ps-stick">
+        {
+            title && (
+                <div class="ps-head">
+                    <div class="ps-rule" />
+                    <h3>{title}</h3>
+                </div>
+            )
+        }
+        <div class="ps-pain" role="img" aria-label="A browser bookmark bar. Saving one page means choosing among 12 bookmark folders, then 4 inside one, then 15 inside that, and later asking: where did it go?">
+            <div class="ps-in" aria-hidden="true" set:html={h} />
+            <div class="ps-cap" aria-hidden="true"><span>{beats[0].text}</span></div>
+            <button type="button" class="ps-skip" tabindex="-1">Skip</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const TYPE_FROM = "Google";
+    const TYPE_TO = "Where did it go? \u{1F914}";
+    const TYPE_DELAY = 1600; // let the two menus pull up first
+    const NAV_H = 84;        // the fixed site nav; the stage never counts as "on screen" under it
+    const GESTURE = 90;      // wheel / swipe pixels that make one gesture = one beat (one mouse-wheel notch is ~100)
+    const COOLDOWN = 600;    // ms of pause after a beat, which also swallows trackpad inertia
+    const RETYPE_MS = 3900;  // time "Where did it go?" needs; the page cannot be released before it is done
+
+    function morph(stage: HTMLElement & { _tt?: number; _ti?: number }, on: boolean, instant: boolean) {
+        const g = stage.querySelector<HTMLElement>(".p-google");
+        const t = stage.querySelector<HTMLElement>(".g-t");
+        const cur = stage.querySelector<HTMLElement>(".g-cur");
+        if (!t) return;
+        if (stage._tt) { clearTimeout(stage._tt); stage._tt = 0; }
+        if (stage._ti) { clearInterval(stage._ti); stage._ti = 0; }
+        if (!on) {
+            g?.classList.remove("question");
+            cur?.classList.remove("on");
+            t.textContent = TYPE_FROM;
+            return;
+        }
+        if (instant) {
+            g?.classList.add("question");
+            cur?.classList.add("on");
+            t.textContent = TYPE_TO;
+            return;
+        }
+        g?.classList.remove("question");
+        cur?.classList.remove("on");
+        t.textContent = TYPE_FROM;
+        stage._tt = window.setTimeout(() => {
+            cur?.classList.add("on");
+            stage._tt = window.setTimeout(() => {
+                let current = TYPE_FROM;
+                stage._ti = window.setInterval(() => {
+                    if (current.length > 0) {
+                        current = current.slice(0, -1);
+                        t.textContent = current;
+                    } else {
+                        clearInterval(stage._ti);
+                        stage._ti = 0;
+                        g?.classList.add("question");
+                        stage._tt = window.setTimeout(() => {
+                            const chars = Array.from(TYPE_TO);
+                            let i = 0;
+                            stage._ti = window.setInterval(() => {
+                                if (i < chars.length) { t.textContent += chars[i++]; }
+                                else { clearInterval(stage._ti); stage._ti = 0; }
+                            }, 60);
+                        }, 220);
+                    }
+                }, 55);
+            }, 250);
+        }, TYPE_DELAY);
+    }
+
+    type Beat = { text: string; step: number };
+    type Stage = HTMLElement & { _tt?: number; _ti?: number };
+
+    function init() {
+        document.querySelectorAll<HTMLElement>("[data-pain-scroll]:not([data-ps-ready])").forEach((root) => {
+            root.setAttribute("data-ps-ready", "");
+            const stage = root.querySelector<Stage>(".ps-pain")!;
+            const cap = root.querySelector<HTMLElement>(".ps-cap");
+            const capText = cap?.querySelector("span") as HTMLElement;
+            const skip = root.querySelector<HTMLButtonElement>(".ps-skip");
+            const beats: Beat[] = JSON.parse(root.dataset.beats || "[]");
+            const LAST = beats.length - 1;
+            const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const lenis = () => (window as any).lenis;
+
+            let beat = 0;
+            let locked = false;
+            let done = false;
+            let lockY = 0;
+            let acc = 0;
+            let coolUntil = 0;
+            let readyAt = 0;
+            let blockUntil = 0;
+            let lastY = window.scrollY;
+            let touchY = 0;
+            let capTimer = 0;
+            let raf = 0;
+
+            const fit = () => root.style.setProperty("--ps-k", String(stage.clientWidth / 1779));
+
+            // fade the old caption out, swap the words, fade the new one in
+            const showCaption = (text: string, instant = false) => {
+                if (!cap || !capText) return;
+                window.clearTimeout(capTimer);
+                if (reduce || instant) { capText.textContent = text; cap.classList.remove("swap"); return; }
+                cap.classList.add("swap");
+                capTimer = window.setTimeout(() => { capText.textContent = text; cap.classList.remove("swap"); }, 180);
+            };
+
+            const setBeat = (b: number, instant = false) => {
+                if (b === beat || !beats[b]) return;
+                const from = beats[beat].step;
+                const to = beats[b].step;
+                if (to !== from) {
+                    for (let i = 1; i <= 7; i++) stage.classList.toggle("s" + i, to >= i);
+                    morph(stage, to >= 7, instant || reduce);
+                }
+                showCaption(beats[b].text, instant);
+                beat = b;
+            };
+
+            // ---- holding the page ----
+            const jump = (y: number) => { const l = lenis(); if (l) l.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y); };
+            const onWheel = (e: WheelEvent) => { e.preventDefault(); input(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY); };
+            const onTouchStart = (e: TouchEvent) => { touchY = e.touches[0].clientY; };
+            const onTouchMove = (e: TouchEvent) => { e.preventDefault(); const y = e.touches[0].clientY; input((touchY - y) * 1.4); touchY = y; };
+            const onKey = (e: KeyboardEvent) => {
+                if (e.key === "Escape") { finish(); return; }
+                if ((e.target as HTMLElement)?.closest?.("a,input,textarea,select")) return;
+                const space = e.key === " ";
+                if (space && (e.target as HTMLElement)?.closest?.("button")) return;
+                const down = (space && !e.shiftKey) || e.key === "ArrowDown" || e.key === "PageDown";
+                const up = (space && e.shiftKey) || e.key === "ArrowUp" || e.key === "PageUp";
+                if (down || up) { e.preventDefault(); input(down ? GESTURE : -GESTURE); }
+            };
+            const onScrollLocked = () => { if (Math.abs(window.scrollY - lockY) > 1) jump(lockY); }; // scrollbar drag etc.
+
+            const lock = () => {
+                locked = true;
+                lockY = window.scrollY;
+                acc = 0;
+                coolUntil = performance.now() + 500;
+                lenis()?.stop();
+                root.classList.add("ps--locked");
+                window.addEventListener("wheel", onWheel, { passive: false });
+                window.addEventListener("touchstart", onTouchStart, { passive: true });
+                window.addEventListener("touchmove", onTouchMove, { passive: false });
+                window.addEventListener("keydown", onKey);
+                window.addEventListener("scroll", onScrollLocked, { passive: true });
+            };
+            const unlock = () => {
+                if (!locked) return;
+                locked = false;
+                root.classList.remove("ps--locked");
+                window.removeEventListener("wheel", onWheel);
+                window.removeEventListener("touchstart", onTouchStart);
+                window.removeEventListener("touchmove", onTouchMove);
+                window.removeEventListener("keydown", onKey);
+                window.removeEventListener("scroll", onScrollLocked);
+                lenis()?.start();
+                blockUntil = performance.now() + 700;
+                lastY = window.scrollY;
+            };
+            // jump straight to the finished frame and let the page go (Skip, Esc, reduced motion, or arriving below the stage)
+            const finish = () => {
+                setBeat(LAST, true);
+                done = true;
+                unlock();
+            };
+
+            const next = (now: number) => {
+                if (beat < LAST) {
+                    setBeat(beat + 1);
+                    coolUntil = now + COOLDOWN;
+                    if (beat === LAST) readyAt = now + RETYPE_MS;
+                } else if (now >= readyAt) {
+                    done = true;
+                    unlock();
+                    lenis()?.scrollTo(window.scrollY + Math.round(window.innerHeight * 0.4), { duration: 0.7 }); // carry on down
+                }
+            };
+            const prev = (now: number) => {
+                if (beat > 0) { setBeat(beat - 1); coolUntil = now + COOLDOWN; }
+                else unlock(); // first beat + scroll up: let the page go back up (it re-holds only when scrolled down to it again)
+            };
+            const input = (dy: number) => {
+                const now = performance.now();
+                if (now < coolUntil) { acc = 0; return; }
+                acc += Math.max(-120, Math.min(120, dy));
+                if (acc >= GESTURE) { acc = 0; next(now); }
+                else if (acc <= -GESTURE) { acc = 0; prev(now); }
+            };
+
+            // ---- when to hold: scrolling down, stage fully on screen ----
+            const check = () => {
+                raf = 0;
+                const y = window.scrollY;
+                const dir = y - lastY;
+                lastY = y;
+                if (locked || done) return;
+                const r = stage.getBoundingClientRect();
+                if (r.bottom < 0) { finish(); return; } // arrived below it (anchor / scroll rail): show the finished frame
+                if (dir <= 0 || performance.now() < blockUntil) return;
+                const fits = r.height + NAV_H + 24 <= window.innerHeight;
+                const inView = fits ? r.top >= NAV_H && r.bottom <= window.innerHeight - 24 : r.top <= NAV_H + 8 && r.bottom > NAV_H + 40;
+                const overshot = fits ? r.top < NAV_H : r.top < 0; // flung past the sweet spot: pull back to it
+                if (!inView && !overshot) return;
+                if (overshot || !fits) jump(fits ? y + r.bottom - (window.innerHeight - 24) : y + r.top - (NAV_H + 8));
+                lock();
+            };
+            const queue = () => { if (!raf) raf = requestAnimationFrame(check); };
+
+            skip?.addEventListener("click", finish);
+            fit();
+            new ResizeObserver(fit).observe(stage);
+            window.addEventListener("scroll", queue, { passive: true });
+            document.addEventListener("astro:before-swap", () => { unlock(); }, { once: true }); // never leave the page held across a navigation
+            if (reduce) finish();
+            else queue();
+        });
+    }
+    init();
+    document.addEventListener("astro:page-load", init);
+</script>
+
+<style is:global>
+    /* Everything is prefixed .ps so none of the deck's short class names (.r1m, .a, .b, .h1…) can collide with the site. */
+    .ps {
+        position: relative;
+        width: calc(100% + 40px);
+        margin: 1.25rem -20px 2.5rem;
+        --ps-k: 0.4;
+    }
+    /* on desktop the stage is 750px wide, the same as the text column, centred */
+    @media (min-width: 769px) {
+        .ps {
+            width: min(750px, 100%);
+            margin-left: auto;
+            margin-right: auto;
+        }
+    }
+    /* the section label + divider, same look as ProjectSection's, but pinned together with the stage */
+    .ps.ps--titled { margin-top: 40px; }
+    .ps .ps-head { margin-bottom: 28px; }
+    .ps .ps-rule {
+        width: calc(100% + 2 * var(--bleed, 20px));
+        margin-left: calc(var(--bleed, 20px) * -1);
+        border-top: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
+        margin-bottom: 20px;
+    }
+    .ps .ps-head h3 {
+        margin: 0;
+        font-family: "Google Sans", sans-serif;
+        font-size: 12px;
+        font-weight: 800 !important;
+        line-height: 1.2;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--project-category-hover-color, var(--category-hardware-ux-hover));
+    }
+    @media (max-width: 768px) {
+        /* .ps already bleeds 20px each side on mobile, so the rule is just its own width and the label is inset back to the text edge */
+        .ps .ps-rule { width: 100%; margin-left: 0; }
+        .ps .ps-head h3 { margin-left: 20px; }
+    }
+    .ps .ps-pain {
+        position: relative;
+        overflow: hidden;
+        background: #28292c;
+        width: 100%;
+        aspect-ratio: var(--ps-ar, 1779 / 969);
+        user-select: none;
+    }
+    .ps .ps-in {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1779px;
+        height: 969px;
+        transform: scale(var(--ps-k));
+        transform-origin: 0 0;
+        font-family: Arial, Helvetica, sans-serif;
+    }
+    .ps .ps-in > div,
+    .ps .ps-in > svg { position: absolute; }
+
+    .ps .p-top { background: #202124; }
+    .ps .p-bar { background: #303236; border-bottom: 1px solid #3c3e42; }
+    .ps .p-chip { border-radius: 6px; }
+    .ps .p-sep { background: #5a5b5f; }
+    .ps .p-hover { background: #4b4c50; border-radius: 15px; }
+    .ps .pbar { background: #6e6e70; border-radius: 2px; }
+    .ps .pico { display: grid; place-items: center; }
+    .ps .fv { display: grid; place-items: center; width: 16px; height: 16px; font-style: normal; font-weight: 700; line-height: 1; box-sizing: border-box; overflow: hidden; }
+    .ps .p-link { font-size: 14px; color: #6d6e72; white-space: nowrap; }
+    .ps .p-dots { background: radial-gradient(circle, #6d6e72 2.2px, transparent 2.6px) 0 0 / 6px 6px; }
+    .ps .p-avatar { border-radius: 50%; background: #3a3b3f; border: 3px solid #4a4a52; }
+    .ps .p-google { font: 500 112px/120px "Google Sans", Arial, sans-serif; letter-spacing: -5px; color: #3a3b3e; text-align: center; display: flex; align-items: center; justify-content: center; transition: color 0.35s ease, font-size 0.35s ease, letter-spacing 0.35s ease; }
+    .ps .p-google.question { color: #fff; font-size: 84px; letter-spacing: -2px; }
+    .ps .g-t { white-space: pre; }
+    .ps .g-cur { display: inline-block; width: 4px; height: 0.82em; background: #ff4f1f; margin-left: 6px; border-radius: 2px; vertical-align: -0.05em; opacity: 0; }
+    .ps .g-cur.on { opacity: 1; animation: ps-blink 0.75s step-end infinite; }
+    @keyframes ps-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    .ps .p-search { background: #45464a; border-radius: 28px; display: flex; align-items: center; gap: 14px; padding-left: 20px; font-size: 18px; color: #6a6b6f; }
+    .ps .p-search span { font-size: 30px; color: #b5b6ba; font-weight: 300; }
+    .ps .p-search em { font-style: normal; }
+    .ps .p-plus { background: #37383b; border-radius: 50%; color: #888; font-size: 34px; display: grid; place-items: center; font-weight: 300; }
+    .ps .p-sc { color: #6a6b6f; font-size: 14px; text-align: center; }
+    .ps .p-menu { background: #1f1f20; border-radius: 0 0 12px 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); }
+    .ps .p-row-on { background: #38393c; }
+    .ps .p-sub { background: #1e1e1f; border-radius: 12px; border: 1px solid #3a3b3e; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4); }
+
+    /* reveal: the folder menu (r1m) and the nested menu (r2) */
+    .ps .r1m, .ps .r2 { opacity: 0; transform: translateY(-5px); transition: opacity 0.3s, transform 0.3s; }
+    .ps .ps-pain.s2 .r1m { opacity: 1; transform: none; }
+    .ps .ps-pain.s4 .r2 { opacity: 1; transform: none; transition-delay: calc(var(--i, 0) * 0.02s); }
+
+    /* brackets and arrows draw themselves; the arrowhead rides the path */
+    .ps .p-svg { left: 0; top: 0; pointer-events: none; }
+    .ps .p-boxes path, .ps .p-arrows path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0.7s cubic-bezier(0.65, 0, 0.35, 1); }
+    .ps .p-arrows path { transition-duration: 1.1s; }
+    .ps .ps-pain.s1 .b0, .ps .ps-pain.s3 .b1, .ps .ps-pain.s5 .b2 { stroke-dashoffset: 0; }
+    .ps .ps-pain.s3 .a1, .ps .ps-pain.s5 .a2 { stroke-dashoffset: 0; transition-delay: 0.2s; }
+    .ps .p-head { opacity: 0; offset-rotate: auto; offset-distance: 0%; transition: offset-distance 1.1s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.01s; }
+    .ps .p-head svg { position: absolute; left: -17px; top: -15px; }
+    .ps .ps-pain.s3 .h1, .ps .ps-pain.s5 .h2 { offset-distance: 100%; opacity: 1; transition-delay: 0.2s; }
+    /* the decision text bounces in */
+    .ps .p-pill { background: #000; color: #f7530a; font: 700 18px/40px "Google Sans", Arial, sans-serif; padding: 0 11px; border-radius: 8px; white-space: nowrap; opacity: 0; transform: scale(0.5); transition: opacity 0.2s, transform 0.5s cubic-bezier(0.34, 1.7, 0.64, 1); }
+    .ps .ps-pain.s3 .p-pill.a, .ps .ps-pain.s5 .p-pill.b { opacity: 1; transform: none; transition-delay: 1.15s; }
+    .ps .p-count { width: 84px; height: 84px; border-radius: 50%; background: #ff4f1f; color: #fff; display: flex; align-items: center; justify-content: center; white-space: nowrap; font: 700 29px/1 "Google Sans", Arial, sans-serif; transform: scale(0); transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    /* the orange circles arrive together with the arrows: x12 as the first arrow starts, x4 as it lands, x15 as the second one lands */
+    .ps .ps-pain.s3 .p-count.c1, .ps .ps-pain.s3 .p-count.c2, .ps .ps-pain.s5 .p-count.c3 { transform: scale(1); transition-delay: var(--d); }
+    /* final beat, in order: graphics fade (0s) → nested menu pulls up (.6s) → folder menu pulls up (1.2s) → the wordmark retypes (JS, 1.6s) */
+    .ps .ps-pain.s7 .p-svg, .ps .ps-pain.s7 .p-head, .ps .ps-pain.s7 .p-count.c1, .ps .ps-pain.s7 .p-count.c2, .ps .ps-pain.s7 .p-count.c3, .ps .ps-pain.s7 .p-pill.a, .ps .ps-pain.s7 .p-pill.b { opacity: 0; transform: none; transition: opacity 0.35s ease-out; transition-delay: 0s; }
+    .ps .ps-pain.s7 .r2 { opacity: 0; transform: translateY(-14px); transition: opacity 0.4s ease-in, transform 0.4s ease-in; transition-delay: 0.6s; }
+    .ps .ps-pain.s7 .r1m { opacity: 0; transform: translateY(-14px); transition: opacity 0.4s ease-in, transform 0.4s ease-in; transition-delay: 1.2s; }
+
+    /* captions: like movie closed captions, a small rounded grey box centred at the bottom of the frame
+       (the empty part of the new-tab page), sized to each line */
+    .ps .ps-cap {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 16px;
+        padding: 0 16px;
+        text-align: center;
+        pointer-events: none;
+    }
+    .ps .ps-cap span {
+        display: inline-block;
+        max-width: 100%;
+        padding: 7px 14px;
+        border-radius: 10px;
+        background: rgba(74, 76, 80, 0.94);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+        font-family: "Google Sans", Arial, sans-serif;
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 1.3;
+        letter-spacing: -0.005em;
+        color: #fff;
+        opacity: 1;
+        transform: none;
+        transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .ps .ps-cap.swap span { opacity: 0; transform: translateY(6px); }
+    @media (max-width: 768px) {
+        .ps .ps-cap { bottom: 10px; padding: 0 10px; }
+        .ps .ps-cap span { font-size: 12px; padding: 5px 10px; border-radius: 8px; }
+    }
+
+    /* "Skip": only while the page is being held, same grey-box language as the captions */
+    .ps .ps-skip {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        z-index: 2;
+        padding: 5px 11px;
+        border: 0;
+        border-radius: 8px;
+        background: rgba(74, 76, 80, 0.94);
+        color: #fff;
+        font: 500 12px/1.2 "Google Sans", Arial, sans-serif;
+        cursor: pointer;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+    }
+    .ps.ps--locked .ps-skip { opacity: 0.85; pointer-events: auto; }
+    .ps.ps--locked .ps-skip:hover { opacity: 1; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ps .ps-in *, .ps .ps-in *::before { transition: none !important; animation: none !important; }
+    }
+</style>

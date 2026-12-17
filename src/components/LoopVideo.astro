@@ -1,0 +1,97 @@
+---
+/**
+ * LoopVideo — a local MP4 that behaves like a GIF: muted, looping, inline. It only plays while it is on screen
+ * (and restarts from the top when it scrolls back in), so a page with several of them stays light.
+ *
+ *   <LoopVideo src="/assets/projects/…/the_search.mp4" width={1740} height={1074} caption="…" />
+ */
+interface Props {
+    src: string;
+    /** Intrinsic size, used for the aspect ratio so the page doesn't jump while the video loads. */
+    width?: number;
+    height?: number;
+    caption?: string;
+    label?: string;
+    constrain?: boolean;
+    fullBleedMobile?: boolean;
+    class?: string;
+}
+
+const {
+    src,
+    width = 16,
+    height = 9,
+    caption,
+    label = "Looping demo video",
+    constrain = true,
+    fullBleedMobile = false,
+    class: className,
+} = Astro.props;
+---
+
+<figure class:list={["loop-video", { constrained: constrain, "full-bleed-mobile": fullBleedMobile }, className]}>
+    <video
+        data-loop-video
+        src={src}
+        muted
+        loop
+        playsinline
+        preload="metadata"
+        aria-label={label}
+        style={`aspect-ratio: ${width} / ${height};`}></video>
+    {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<script>
+    // play only while visible; pause (and rewind) when it leaves, so each pass starts at the first frame
+    const io = new IntersectionObserver(
+        (entries) => {
+            for (const e of entries) {
+                const v = e.target as HTMLVideoElement;
+                if (e.isIntersecting) {
+                    v.play().catch(() => {});
+                } else {
+                    v.pause();
+                    v.currentTime = 0;
+                }
+            }
+        },
+        { threshold: 0.35 },
+    );
+    const watch = () => document.querySelectorAll<HTMLVideoElement>("video[data-loop-video]:not([data-watched])").forEach((v) => {
+        v.dataset.watched = "";
+        io.observe(v);
+    });
+    watch();
+    document.addEventListener("astro:page-load", watch);
+</script>
+
+<style>
+    .loop-video {
+        margin: 1.25rem 0 0;
+        width: 100%;
+    }
+    .loop-video video {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: #0a0a0a;
+        border-radius: 6px;
+    }
+    .loop-video figcaption {
+        text-align: center;
+        font-size: var(--text-sm);
+        color: var(--text-tertiary);
+        margin-top: 0.5rem;
+    }
+    @media (max-width: 768px) {
+        .loop-video.full-bleed-mobile {
+            width: calc(100% + 40px);
+            margin-left: -20px;
+            margin-right: -20px;
+        }
+        .loop-video.full-bleed-mobile video {
+            border-radius: 0;
+        }
+    }
+</style>

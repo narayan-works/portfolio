@@ -53,6 +53,7 @@ const categoryColors: Record<string, string> = {
     piko: "var(--category-hardware-ux)",
     musibuddy: "var(--category-hardware-ux)",
     "dot-threads": "var(--category-web-ux)",
+    "dot-threads-2": "var(--category-web-ux)",
     "lab-commons": "var(--category-web-ux)",
     "prompt-nodes": "var(--category-web-ux)",
     detour: "var(--category-mobile-ux)",
@@ -66,6 +67,7 @@ const categoryHoverColors: Record<string, string> = {
     piko: "var(--category-hardware-ux-hover)",
     musibuddy: "var(--category-hardware-ux-hover)",
     "dot-threads": "var(--category-web-ux-hover)",
+    "dot-threads-2": "var(--category-web-ux-hover)",
     "lab-commons": "var(--category-web-ux-hover)",
     "prompt-nodes": "var(--category-web-ux-hover)",
     detour: "var(--category-mobile-ux-hover)",
@@ -107,7 +109,7 @@ const hoverColor =
     "var(--accent-secondary)";
 ---
 
-<Layout title={`${title} | Narayan Ashanahalli`} preloadImageHref={heroImage}>
+<Layout title={`${title} | Narayan Ashanahalli`} preloadImageHref={heroImage} fullWidth>
     <SiteNav />
     <div
         class="case-study-controls"
@@ -129,103 +131,87 @@ const hoverColor =
         </button>
     </div>
 
-    <!-- LEFT SIDEBAR SLOT -->
-    <div slot="sidebar" class="project-sidebar-content">
-        <div class="sidebar-scroll-container">
-            <div class="sidebar-top">
-                <div class="sidebar-header-divider"></div>
-                <h1 class="sidebar-project-title">{title}</h1>
-
-                {
-                    description && (
-                        <p class="sidebar-project-desc">{description}</p>
-                    )
-                }
-
-                {
-                    tags.length > 0 && (
-                        <div class="sidebar-tags">
-                            {tags.map((tag) => (
-                                <span>{tag}</span>
-                            ))}
-                        </div>
-                    )
-                }
-
-                {
-                    metaEntries.length > 0 && (
-                        <div class="project-meta-table">
-                            {metaEntries.map(([label, value]) => (
-                                <div class="meta-row">
-                                    <span class="meta-label">{label}</span>
-                                    <span class="meta-value">{value}</span>
-                                </div>
-                            ))}
-                        </div>
-                    )
-                }
-
-                {
-                    ctaUrl && (
-                        <a
-                            href={ctaUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="sidebar-cta-button"
-                            style={`--cta-active-color: ${activeColor}; --cta-hover-color: ${hoverColor};`}
-                        >
-                            {ctaText || "Try it out"}
-                            <svg
-                                width="24"
-                                height="24"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                xmlns="http://www.w3.org/2000/svg"
-                                class="sidebar-cta-arrow"
-                            >
-                                <path
-                                    d="M5 12H19M19 12L12 5M19 12L12 19"
-                                    stroke="currentColor"
-                                    stroke-width="2.5"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                />
-                            </svg>
-                        </a>
-                    )
-                }
-            </div>
-        </div>
-
-        <div class="sidebar-bottom">
-            <nav class="toc-nav" style={`--toc-active-color: ${activeColor};`}>
-                <ul class="toc-track">
-                    {
-                        sections.map((section, i) => (
-                            <li class="toc-item">
-                                <span class="toc-pill-wrap">
-                                    <span class="toc-pill" />
-                                </span>
-                                <a
-                                    href={`#${section.id}`}
-                                    class="toc-link"
-                                    data-target={section.id}
-                                    data-index={i}
-                                >
-                                    {section.label}
-                                </a>
-                            </li>
-                        ))
-                    }
-                </ul>
-            </nav>
-        </div>
-    </div>
+        {
+            /* The case study's sections, read by components/ScrollRail.astro: one dot each, and the names in its hover list.
+               It is the only table of contents. */
+            sections.length > 0 && (
+                <script
+                    is:inline
+                    type="application/json"
+                    id="case-sections"
+                    set:html={JSON.stringify({ color: activeColor, sections })}
+                />
+            )
+        }
 
     <article
         class={`right-content ${nextProject ? "has-next-project" : ""}`}
         style={`--project-category-color: ${activeColor}; --project-category-hover-color: ${hoverColor};`}
     >
+        <header class="case-header">
+            <div class="sidebar-top">
+                        <h1 class="sidebar-project-title">{title}</h1>
+        
+                        {
+                            description && (
+                                <p class="sidebar-project-desc">{description}</p>
+                            )
+                        }
+        
+                        {
+                            tags.length > 0 && (
+                                <div class="sidebar-tags">
+                                    {tags.map((tag) => (
+                                        <span>{tag}</span>
+                                    ))}
+                                </div>
+                            )
+                        }
+        
+                        {
+                            metaEntries.length > 0 && (
+                                <div class="project-meta-table">
+                                    {metaEntries.map(([label, value]) => (
+                                        <div class="meta-row">
+                                            <span class="meta-label">{label}</span>
+                                            <span class="meta-value">{value}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )
+                        }
+        
+                        {
+                            ctaUrl && (
+                                <a
+                                    href={ctaUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="sidebar-cta-button"
+                                    style={`--cta-active-color: ${activeColor}; --cta-hover-color: ${hoverColor};`}
+                                >
+                                    {ctaText || "Try it out"}
+                                    <svg
+                                        width="24"
+                                        height="24"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        class="sidebar-cta-arrow"
+                                    >
+                                        <path
+                                            d="M5 12H19M19 12L12 5M19 12L12 19"
+                                            stroke="currentColor"
+                                            stroke-width="2.5"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                        />
+                                    </svg>
+                                </a>
+                            )
+                        }
+                    </div>
+        </header>
         <slot />
         {
             nextProject && (
@@ -245,119 +231,7 @@ const hoverColor =
 </Layout>
 
 <script>
-    let cleanupTOC: (() => void) | null = null;
     let cleanupThemeToggle: (() => void) | null = null;
-    let cleanupSidebarFade: (() => void) | null = null;
-
-    function setupTOCScroll() {
-        if (cleanupTOC) {
-            cleanupTOC();
-            cleanupTOC = null;
-        }
-
-        const tocLinks = Array.from(
-            document.querySelectorAll(".toc-link"),
-        ) as HTMLAnchorElement[];
-
-        const targets = tocLinks
-            .map((link) => {
-                const targetId = link.getAttribute("data-target");
-                const element = targetId
-                    ? document.getElementById(targetId)
-                    : null;
-                const pill = link.parentElement?.querySelector(
-                    ".toc-pill",
-                ) as HTMLElement | null;
-                return { link, element, pill };
-            })
-            .filter((item) => item.element && item.pill) as {
-            link: HTMLAnchorElement;
-            element: HTMLElement;
-            pill: HTMLElement;
-        }[];
-
-        if (targets.length === 0) return;
-
-        function updateActiveDotStates() {
-            // Compare card/section centers with viewport center
-            const centers = targets.map((t) => {
-                const rect = t.element.getBoundingClientRect();
-                return rect.top + window.scrollY + rect.height / 2;
-            });
-            const T = window.scrollY + window.innerHeight / 2;
-
-            // Find fractional index P
-            let P = 0;
-
-            // Check if user is scrolled near top of the page
-            if (window.scrollY < 120) {
-                P = 0;
-            } else if (
-                window.scrollY + window.innerHeight >=
-                document.documentElement.scrollHeight - 60
-            ) {
-                // If at the very bottom, highlight the last section
-                P = centers.length - 1;
-            } else {
-                for (let z = 0; z < centers.length - 1; z++) {
-                    const G = centers[z];
-                    const Y = centers[z + 1];
-                    if (T >= G && T < Y) {
-                        P = z + (T - G) / (Y - G);
-                        break;
-                    }
-                }
-                if (T >= centers[centers.length - 1]) {
-                    P = centers.length - 1;
-                }
-            }
-
-            P = Math.max(0, Math.min(centers.length - 1, P));
-
-            // Apply continuous transition heights and opacities
-            targets.forEach((t, index) => {
-                const diff = Math.abs(P - index);
-                if (diff < 1) {
-                    // Morph from dot (5px) to line (16px)
-                    const height = 5 + (16 - 5) * (1 - diff);
-                    const alpha = 0.35 + 0.65 * (1 - diff);
-                    t.pill.style.height = `${height}px`;
-                    t.pill.style.opacity = `${alpha}`;
-                    t.pill.style.backgroundColor = `var(--toc-active-color, var(--accent-secondary))`;
-
-                    // Also dim/brighten the link text
-                    const linkAlpha = 0.4 + 0.6 * (1 - diff);
-                    t.link.style.opacity = `${linkAlpha}`;
-                    t.link.style.fontWeight = diff < 0.5 ? "600" : "500";
-                } else {
-                    t.pill.style.height = "5px";
-                    t.pill.style.opacity = "0.35";
-                    t.pill.style.backgroundColor = "var(--text-muted)";
-
-                    t.link.style.opacity = "0.4";
-                    t.link.style.fontWeight = "500";
-                }
-            });
-        }
-
-        const handleScroll = () => {
-            updateActiveDotStates();
-        };
-
-        const handleResize = () => {
-            updateActiveDotStates();
-        };
-
-        window.addEventListener("scroll", handleScroll, { passive: true });
-        window.addEventListener("resize", handleResize);
-
-        cleanupTOC = () => {
-            window.removeEventListener("scroll", handleScroll);
-            window.removeEventListener("resize", handleResize);
-        };
-
-        updateActiveDotStates();
-    }
 
     function setupThemeTogglePosition() {
         if (cleanupThemeToggle) {
@@ -476,67 +350,6 @@ const hoverColor =
         }
     }
 
-    // Fade the sidebar out as the next-project section scrolls in — fully
-    // faded once 80% of that section is on screen.
-    function setupSidebarFade() {
-        if (cleanupSidebarFade) {
-            cleanupSidebarFade();
-            cleanupSidebarFade = null;
-        }
-
-        const sidebar = document.querySelector(
-            ".project-sidebar-content",
-        ) as HTMLElement | null;
-        const nextSection = document.querySelector(
-            ".next-project-section",
-        ) as HTMLElement | null;
-        if (!sidebar || !nextSection) return;
-
-        let frame = 0;
-
-        const update = () => {
-            frame = 0;
-
-            // Stacked layout below 1024px — nothing to fade against
-            if (window.innerWidth <= 1024) {
-                sidebar.style.opacity = "";
-                sidebar.style.pointerEvents = "";
-                return;
-            }
-
-            const rect = nextSection.getBoundingClientRect();
-            const viewport = window.innerHeight;
-            // How much of the section is visible, as a fraction of the most
-            // that ever can be (its height, capped at one viewport).
-            const span = Math.min(rect.height, viewport) || 1;
-            const visible = Math.min(
-                span,
-                Math.max(0, viewport - rect.top),
-            );
-            const progress = Math.min(1, visible / span / 0.8);
-
-            sidebar.style.opacity = String(1 - progress);
-            sidebar.style.pointerEvents = progress > 0.95 ? "none" : "";
-        };
-
-        const onScroll = () => {
-            if (frame) return;
-            frame = requestAnimationFrame(update);
-        };
-
-        update();
-        window.addEventListener("scroll", onScroll, { passive: true });
-        window.addEventListener("resize", onScroll);
-
-        cleanupSidebarFade = () => {
-            if (frame) cancelAnimationFrame(frame);
-            window.removeEventListener("scroll", onScroll);
-            window.removeEventListener("resize", onScroll);
-            sidebar.style.opacity = "";
-            sidebar.style.pointerEvents = "";
-        };
-    }
-
     function setupHeroTransitionTag() {
         const firstHeroImg = document.querySelector(
             ".right-content figure.full-width-image .optimized-image, .right-content [data-hero-image='true'] .optimized-image, .right-content figure.full-width-image img, .right-content .full-width-image img",
@@ -549,10 +362,8 @@ const hoverColor =
 
     function init() {
         setupHeroTransitionTag();
-        setupTOCScroll();
         setupThemeTogglePosition();
         setupTextModeToggle();
-        setupSidebarFade();
     }
 
     // Run initial setup and listen for page loads (Astro view transitions support)
@@ -575,10 +386,6 @@ const hoverColor =
             animation: content-overlap-glide-in 0.48s cubic-bezier(0.25, 1, 0.5, 1) 0.22s both;
         }
 
-        .sidebar-bottom {
-            animation: content-overlap-glide-in 0.48s cubic-bezier(0.25, 1, 0.5, 1) 0.28s both;
-        }
-
         .right-content > :global([slot="intro"]),
         .right-content > :global(div[slot="intro"]),
         .right-content > :global(p:first-of-type),
@@ -587,40 +394,11 @@ const hoverColor =
         }
     }
 
-    /* Sidebar Internal Styling */
-    .project-sidebar-content {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        height: 100%;
-        font-family: var(--font-sans);
-        /* Scroll-driven fade near the next-project section (see script) */
-        transition: opacity 0.15s linear;
-        will-change: opacity;
-    }
-
-    /* Allow scrolling if content is too tall */
-    .sidebar-scroll-container {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-xl);
-    }
-
     .sidebar-top {
         display: flex;
         flex-direction: column;
         gap: 0;
-        padding-top: 57px; /* the header now sits 20px lower (it ends 77px down), so the title keeps its 20px gap under it: 20px layout padding + 57px + 20px divider = 97px */
-    }
-
-    .sidebar-header-divider {
-        width: calc(100% + 40px);
-        height: 1px;
-        background: transparent; /* line removed; spacing kept */
-        margin-left: -20px;
-        margin-right: -20px;
-        margin-top: 0;
-        margin-bottom: 20px;
+        padding-top: 0; /* (the article's own 97px top padding already clears the header) */
     }
 
     .sidebar-project-title {
@@ -720,95 +498,9 @@ const hoverColor =
         .sidebar-cta-button {
             display: none;
         }
-
-        .toc-nav {
-            display: none;
-        }
-    }
-
-    .toc-nav {
-        margin: 0.5rem 0;
-    }
-
-    .toc-track {
-        list-style: none;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 1px; /* Reduced gap to compress spacing between lines */
-        margin: 0;
-        position: relative;
-    }
-
-    .toc-item {
-        display: flex;
-        align-items: center;
-        gap: 16px; /* Compressed gap between dot and text */
-        margin: 0;
-        padding: 0;
-        text-align: left;
-        position: relative;
-        cursor: pointer;
-    }
-
-    .toc-pill-wrap {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 8px;
-        height: 16px; /* Compressed boundary */
-        position: relative;
-    }
-
-    .toc-pill {
-        display: block;
-        width: 5px; /* Slightly smaller dot */
-        height: 5px;
-        background-color: var(--text-muted);
-        opacity: 0.35;
-        border-radius: 2.5px;
-        will-change: height, opacity;
-        transition:
-            height 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-            background-color 0.25s ease,
-            opacity 0.25s ease;
-    }
-
-    .toc-link {
-        color: var(--text-primary);
-        text-decoration: none;
-        font-size: 24px;
-        line-height: 1.2;
-        transition:
-            opacity 0.25s ease,
-            font-weight 0.25s ease;
-        display: inline-block;
-        font-weight: 500;
-        opacity: 0.4; /* Default muted opacity */
-        font-family: "Bricolage Grotesque", sans-serif;
-    }
-
-    .toc-item:hover .toc-pill {
-        height: 16px !important;
-        opacity: 1 !important;
-        background-color: var(
-            --toc-active-color,
-            var(--accent-secondary)
-        ) !important;
-    }
-
-    .toc-item:hover .toc-link {
-        opacity: 1 !important;
-        font-weight: 600 !important;
     }
 
     /* META TABLE STYLES */
-    .sidebar-bottom {
-        display: flex;
-        flex-direction: column;
-        padding-top: 2rem;
-    }
-
     .project-meta-table {
         display: flex;
         flex-direction: column;
@@ -843,16 +535,14 @@ const hoverColor =
         line-height: 1.15;
     }
 
-    /* Bottom-right of the project section (the content column), 20px in from
-       the bottom edge. 340px = 320px sidebar + 20px content padding, matching
-       the 20px bottom inset. JS lifts it above the
+    /* Bottom-right of the screen, 20px in from the right and the bottom edge. JS lifts it above the
        next-project card on scroll. */
     .theme-toggle-wrapper {
         --anchor: bottom;
         --rest-bottom: 20px;
         position: fixed !important;
         bottom: 20px !important;
-        right: 340px !important;
+        right: 20px !important;
         left: auto !important;
         z-index: 100;
         margin: 0 !important;
@@ -863,16 +553,13 @@ const hoverColor =
     }
 
     /* Case Study Text/No-Text Toggle Controls (Positioned at top right of main content area) */
-    /* Top-right of the project section: sits on the content column's right
-       edge (320px sidebar + 20px pad). Vertically it sits in the nav band,
-       which is empty on this side since works-page nav links are confined to
-       the 280px sidebar column. */
+    /* Top-right of the screen, 20px in from the edge, in the header's band (the bar itself is centred and never reaches this far). */
     .case-study-controls {
         --anchor: top;
         position: fixed;
         top: 77px; /* the header's bottom edge (36px + 41px)... */
         translate: 0 -100%; /* ...and this sits on it: its bottom lines up with the header's bottom */
-        right: 340px;
+        right: 20px;
         left: auto !important;
         bottom: auto;
         z-index: 30000;
@@ -954,11 +641,18 @@ const hoverColor =
     /* RIGHT CONTENT STYLES (Hero Section) */
     /* Note: Content is positioned on the right side on desktop */
     .right-content {
-        padding: 97px 20px 0px 20px; /* 97px top: the header ends 77px down, and the hero keeps the same 20px gap under it as it has to the sidebar. 20px left/right, 0px bottom */
+        /* The case study is one centred column, 750px wide (the width its text, images and sections already cap at): the article is full width and its side padding is whatever is left either side of that column. The full-bleed pieces (footer, next-project card, Ghost Runner strip) reach back out by the same amount. */
+        --bleed: max(20px, calc((100vw - 750px) / 2));
+        padding: 97px var(--bleed) 0px var(--bleed); /* 97px top: the header ends 77px down, plus a 20px gap. 0px bottom */
         max-width: none; /* Use full available width */
         margin: 0;
         font-family: var(--font-sans);
         scroll-behavior: auto;
+    }
+
+    /* The title block (title, description, tags, details table, button) at the top of the column */
+    .case-header {
+        margin-bottom: 48px;
     }
 
     /* Remove redundant top margin from first element (Hero Image usually) */
@@ -973,6 +667,7 @@ const hoverColor =
 
     @media (max-width: 1024px) {
         .right-content {
+            --bleed: 20px;
             padding: 20px;
             padding-top: 0 !important;
             /* No bottom padding — the Ghost Runner strip sits flush at the
@@ -982,11 +677,6 @@ const hoverColor =
 
         .project-meta-table {
             margin-bottom: 20px !important;
-        }
-
-        /* Hide TOC on mobile */
-        .toc-nav {
-            display: none;
         }
 
         /* Fixed Theme Toggle on Mobile — stays bottom-right, 20px inset */
@@ -1000,12 +690,6 @@ const hoverColor =
             margin-top: 0;
         }
 
-        /* Allow sidebar to collapse vertically */
-        .project-sidebar-content {
-            height: auto;
-            display: block;
-        }
-
         /* Reduce body text size on mobile */
         .right-content :global(p) {
             font-size: 12px !important;
@@ -1015,19 +699,13 @@ const hoverColor =
             padding-top: 72.5px !important; /* (the header is 20px lower) */
         }
 
-        .sidebar-header-divider {
-            display: none !important;
+        .case-header {
+            margin-bottom: 0;
         }
 
         .sidebar-project-title {
             font-size: 32px;
             margin-top: 20px !important;
-        }
-
-        /* TOC is hidden and the theme toggle is fixed, so .sidebar-bottom is an
-           empty 36px band on mobile — collapse it */
-        .sidebar-bottom {
-            padding-top: 0;
         }
 
         /* Step every 14px sidebar type down to 12px on mobile */
@@ -1059,12 +737,12 @@ const hoverColor =
     }
 
     /* Ghost Runner strip under the footer — breaks out of .right-content's
-       20px side padding the same way .site-footer does */
+       side padding (--bleed) the same way .site-footer does */
     .game-bottom-wrapper {
         position: relative;
-        width: calc(100% + 40px);
-        margin-left: -20px;
-        margin-right: -20px;
+        width: calc(100% + 2 * var(--bleed, 20px));
+        margin-left: calc(var(--bleed, 20px) * -1);
+        margin-right: calc(var(--bleed, 20px) * -1);
         margin-top: 0;
         margin-bottom: 0;
         z-index: 0;

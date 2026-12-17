@@ -169,8 +169,28 @@ html.lenis body {
 
 body {
   min-height: 100vh;
+  min-height: 100dvh; /* mobile: ignore collapsing browser toolbars */
   display: flex;
   flex-direction: column;
+}
+
+/* Mobile safety nets: no sideways scroll from 100vw/bleed elements,
+   no auto-inflated text on rotate, no grey tap flash. `clip` (not hidden)
+   keeps position: sticky working. */
+html,
+body {
+  overflow-x: clip;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+a,
+button,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
 }
 
 a {

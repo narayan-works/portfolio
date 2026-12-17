@@ -104,9 +104,9 @@ const dataCategory = categoryMap[cleanCat] || "web-ux";
     .next-project-section {
         margin-top: 4.5rem;
         border-top: 1px solid var(--border-subtle);
-        width: calc(100% + 40px);
-        margin-left: -20px;
-        margin-right: -20px;
+        width: calc(100% + 2 * var(--bleed, 20px));
+        margin-left: calc(var(--bleed, 20px) * -1);
+        margin-right: calc(var(--bleed, 20px) * -1);
         padding: 0 20px; /* Spacing is handled on the inner container */
         box-sizing: border-box;
         transition:
@@ -345,9 +345,9 @@ const dataCategory = categoryMap[cleanCat] || "web-ux";
 
     @media (max-width: 1024px) {
         .next-project-section {
-            width: calc(100% + 40px);
-            margin-left: -20px;
-            margin-right: -20px;
+            width: calc(100% + 2 * var(--bleed, 20px));
+            margin-left: calc(var(--bleed, 20px) * -1);
+            margin-right: calc(var(--bleed, 20px) * -1);
             margin-top: 0;
             padding: 0 20px;
         }

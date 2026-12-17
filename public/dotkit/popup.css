@@ -1,0 +1,200 @@
+/* Glassmorphism Styles for dot.threads popup */
+.dt-popup-root {
+    position: absolute;
+    z-index: 2147483647;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: white;
+}
+
+.dt-popup-container {
+    background: rgba(20, 20, 20, 0.95);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.2), inset 2px 0 0 rgba(255,255,255,.09), inset 0 -2px 0 rgba(0,0,0,.65), inset -2px 0 0 rgba(0,0,0,.4), 0 12px 48px 0 rgba(0, 0, 0, 0.5);
+    border-radius: var(--dk-r, 10px);
+    width: 480px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    animation: dt-fade-in 0.2s ease-out;
+}
+
+@keyframes dt-fade-in {
+    from {
+        opacity: 0;
+        transform: scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* Close Button - Hidden by default unless we want it, user didn't ask for it but good to have */
+.dt-close-btn {
+    display: none;
+}
+
+/* Header Row */
+.dt-header-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+/* Layout Rows */
+.dt-row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+}
+
+/* Inputs & Triggers */
+.dt-input-base {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: white;
+    outline: none;
+    transition: all 0.2s;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.dt-input-base:hover,
+.dt-input-base:focus {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.dt-title-input {
+    flex: 1;
+    min-width: 0;
+    /* Allow shrinking below content width */
+}
+
+.dt-connect-btn {
+    background: rgba(255, 255, 255, 0.9);
+    color: black;
+    border: none;
+    border-radius: 8px;
+    padding: 0 16px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    white-space: nowrap;
+    min-width: 90px;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.dt-connect-btn:hover {
+    opacity: 0.9;
+}
+
+/* Dropdowns */
+.dt-dropdown-container {
+    position: relative;
+}
+
+.dt-dropdown-trigger {
+    cursor: pointer;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.dt-connections-container {
+    flex: 1;
+    /* Takes remaining space like title input */
+}
+
+.dt-type-container {
+    width: 120px;
+    /* Fixed width to match connect button */
+    min-width: 120px;
+    flex-shrink: 0;
+}
+
+.dt-chevron {
+    opacity: 0.5;
+    width: 16px;
+    height: 16px;
+    transition: transform 0.2s;
+}
+
+.dt-dropdown-open .dt-chevron {
+    transform: rotate(180deg);
+}
+
+/* Expanded Menus */
+.dt-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    width: 100%;
+    background: rgba(30, 30, 30, 0.95);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 4px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 100;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.dt-dropdown-open .dt-menu {
+    display: flex;
+}
+
+/* Menu Items */
+.dt-menu-item {
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.8);
+    transition: background 0.1s;
+}
+
+.dt-menu-item:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+}
+
+.dt-dot-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.dt-radio {
+    width: 12px;
+    height: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    box-sizing: border-box;
+}
+
+.dt-menu-item.selected .dt-radio {
+    background: white;
+    border-color: white;
+}

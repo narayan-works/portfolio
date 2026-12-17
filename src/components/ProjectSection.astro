@@ -69,9 +69,9 @@ const {
 
     /* Full Width Divider */
     .section-divider {
-        width: calc(100% + 40px);
-        margin-left: -20px;
-        margin-right: -20px;
+        width: calc(100% + 2 * var(--bleed, 20px));
+        margin-left: calc(var(--bleed, 20px) * -1);
+        margin-right: calc(var(--bleed, 20px) * -1);
         border-top: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
         margin-bottom: 20px; /* Spacing between line and content */
     }
@@ -216,12 +216,12 @@ const {
     .section-content :global(.orange-bar) {
         background: #F6631A !important;
         color: #111111 !important;
-        padding: 20px !important;
+        padding: 20px var(--bleed, 20px) !important;
         padding-block: 20px !important;
-        padding-inline: 20px !important;
-        margin-left: -20px !important;
-        margin-right: -20px !important;
-        width: calc(100% + 40px) !important;
+        padding-inline: var(--bleed, 20px) !important;
+        margin-left: calc(var(--bleed, 20px) * -1) !important;
+        margin-right: calc(var(--bleed, 20px) * -1) !important;
+        width: calc(100% + 2 * var(--bleed, 20px)) !important;
         max-width: none !important;
         box-sizing: border-box !important;
         margin-top: 1.25rem !important;

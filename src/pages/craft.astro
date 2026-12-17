@@ -54,13 +54,13 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 		</div>
 
 		<div class="craft-masonry">
-			<article class="craft-card" data-tags="Interaction|Dev|Motion|Form" data-year={groupYear} data-id="ghost">
+			<article class="craft-card" data-tags="Interaction|Dev|Motion|Form" data-year={groupYear} data-id="booo">
 				<button type="button" class="craft-ghost-link" aria-haspopup="dialog">
 					<div class="craft-media craft-ghost-media">
 						<GhostCard client:visible />
 					</div>
 					<div class="craft-body">
-						<h2 class="craft-card-title">Hosty</h2>
+						<h2 class="craft-card-title" style="text-transform: lowercase;">booo</h2>
 						<p class="craft-card-desc">My portfolio buddy, helps host my digital space when I'm not around. It can do a bunch of cool tricks (honestly a lot cooler than Grokbot). Come check it out!</p>
 						<div class="craft-meta">
 							{["Interaction", "Dev", "Motion", "Form"].map((t) => (
@@ -75,10 +75,16 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 				items.map((item) => (
 					<article class="craft-card" data-tags={item.tags.join("|")} data-year={item.year || undefined} data-id={item.id} data-link={item.link || undefined}>
 						<div
-							class={`craft-media${item.cardCrop ? " craft-media--crop" : ""}`}
-							style={item.cardCrop ? `--x:${item.cardCrop[0]};--y:${item.cardCrop[1]};--w:${item.cardCrop[2]};--h:${item.cardCrop[3]};` : undefined}
+							class={`craft-media${item.cardCrop && !item.cardGif ? " craft-media--crop" : ""}`}
+							style={item.cardCrop && !item.cardGif ? `--x:${item.cardCrop[0]};--y:${item.cardCrop[1]};--w:${item.cardCrop[2]};--h:${item.cardCrop[3]};` : undefined}
 						>
-							{item.videos.length ? (
+							{item.videos.length && item.cardGif ? (
+								<>
+									<img src={item.cardGif} alt={item.title} loading="lazy" decoding="async" />
+									{/* not shown or played: only holds the clips the popup plays */}
+									<video class="craft-video-src" style="display:none" src={item.videos[item.popupClip]} data-popup-clips={item.videos.join("|")} data-labels={item.labels.join("|")} preload="none" muted playsinline />
+								</>
+							) : item.videos.length ? (
 								<video
 									class="craft-video"
 									src={item.videos[item.cardClip]}
@@ -414,7 +420,7 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 	function openFromHash() {
 		const slug = decodeURIComponent(location.hash.slice(1));
 		if (!slug) return;
-		if (slug === "ghost") {
+		if (slug === "booo" || slug === "boo" || slug === "ghost") {
 			const g = document.querySelector<HTMLElement>(".craft-ghost-link");
 			if (!g) return;
 			let tries = 0;                                               // (the Ghost popup is a React island: wait until it is ready)
@@ -486,7 +492,7 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 	document.fonts?.ready.then(relayout);
 	document.querySelectorAll(".craft-masonry img").forEach((img) => img.addEventListener("load", relayout));
 	document.querySelectorAll(".craft-masonry video").forEach((v) => v.addEventListener("loadedmetadata", relayout));
-	window.addEventListener("load", () => { relayout(); setTimeout(relayout, 800); });                  // (the Hosty card hydrates a little after the page)
+	window.addEventListener("load", () => { relayout(); setTimeout(relayout, 800); });                  // (the Boo card hydrates a little after the page)
 	if ("ResizeObserver" in window) {
 		const ro = new ResizeObserver(relayout);
 		document.querySelectorAll(".craft-masonry > .craft-card").forEach((c) => ro.observe(c));
@@ -854,6 +860,9 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 		.craft-masonry {
 			column-count: 1;
 		}
+		.craft-card {
+			padding: 8px;
+		}
 		.craft-filter-panel {
 			grid-template-columns: repeat(3, 1fr);
 			gap: 10px;
@@ -862,7 +871,7 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 			padding: 0 4px;
 		}
 		.craft-title {
-			font-size: 32px;
+			font-size: 24px;
 		}
 	}
 </style>

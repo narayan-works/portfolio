@@ -1,0 +1,129 @@
+---
+/**
+ * EncodingLegend — how to read the graph: what each visual property of a dot stands for.
+ * The values are the real ones from dot.threads (colour = type, size = connections, line weight = how related, red = focus).
+ */
+interface Item {
+    /** The visual property, e.g. "Colour". */
+    prop: string;
+    /** What it encodes, e.g. "the dot's type". */
+    means: string;
+    kind: "colour" | "size" | "weight" | "focus";
+}
+interface Props {
+    items?: Item[];
+}
+const {
+    items = [
+        { prop: "Colour", means: "the dot's type", kind: "colour" },
+        { prop: "Size", means: "how many connections it has", kind: "size" },
+        { prop: "Line weight", means: "how related it is to the hero", kind: "weight" },
+        { prop: "Red outline", means: "what's in focus", kind: "focus" },
+    ],
+} = Astro.props;
+---
+
+<ul class="enc" aria-label="How to read the graph">
+    {
+        items.map((it) => (
+            <li>
+                <span class={`glyph ${it.kind}`} aria-hidden="true">
+                    {it.kind === "colour" && (
+                        <>
+                            <i style="background:#F5C542" />
+                            <i style="background:#4CAF50" />
+                            <i style="background:#E040FB" />
+                            <i style="background:#38BDF8" />
+                        </>
+                    )}
+                    {it.kind === "size" && (
+                        <>
+                            <i class="s1" />
+                            <i class="s2" />
+                            <i class="s3" />
+                        </>
+                    )}
+                    {it.kind === "weight" && (
+                        <>
+                            <b class="w1" />
+                            <b class="w2" />
+                            <b class="w3" />
+                        </>
+                    )}
+                    {it.kind === "focus" && <i class="ring" />}
+                </span>
+                <span class="txt">
+                    <strong>{it.prop}</strong>
+                    <span>{it.means}</span>
+                </span>
+            </li>
+        ))
+    }
+</ul>
+
+<style>
+    .enc {
+        list-style: none;
+        margin: 14px 0 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 20px;
+        max-width: 560px;
+    }
+    li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .glyph {
+        flex: 0 0 52px;
+        height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+    }
+    i {
+        display: block;
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: var(--text-secondary);
+    }
+    .s1 { width: 6px; height: 6px; }
+    .s2 { width: 11px; height: 11px; }
+    .s3 { width: 18px; height: 18px; }
+    b {
+        display: block;
+        width: 12px;
+        background: var(--text-secondary);
+    }
+    .w1 { height: 1px; }
+    .w2 { height: 2px; }
+    .w3 { height: 4px; }
+    .ring {
+        width: 18px;
+        height: 18px;
+        background: transparent;
+        border: 2px solid #ff3b30;
+    }
+    .txt {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-family: var(--font-sans);
+        font-size: 13px;
+        line-height: 1.25;
+        color: var(--text-secondary);
+    }
+    .txt strong {
+        color: var(--text-primary);
+        font-weight: 500;
+    }
+    @media (max-width: 520px) {
+        .enc {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>

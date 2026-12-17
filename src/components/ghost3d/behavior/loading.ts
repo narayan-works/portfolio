@@ -19,16 +19,24 @@ const ease = (t: number, a: number, b: number) => smooth((t - a) / (b - a)); // 
  */
 export const createLoading = (spinSpeed = SPIN) => {
   let running = true, tStart = 0, tStop = 0, lastT = 0;
-  let tFront = -1, rot = 0, yaw = 0, speed = 0, sweep = 0, grow = 0, thin = 0, wind = 0, cmd: 'start' | 'stop' | null = null;
+  let tFront = -1, rot = 0, yaw = 0, speed = 0, sweep = 0, grow = 0, thin = 0, wind = 0, cmd: 'start' | 'stop' | 'coast' | null = null;
+  let coastYaw = 0, coastSpeed = 0;   // coast(): where it was let go, and how fast / which way round (deg per second, signed)
   let yaw0 = 0, rem = 0, T = 1, v0 = 0; // the stop: the spin carries on the same way round to the front-facing angle it started from
   const behavior: Behavior = (t) => {
-    if (t < lastT) { running = true; tStart = 0; cmd = null; } // the behavior was re-selected: its clock restarted
+    if (t < lastT) { running = true; tStart = 0; if (cmd !== 'coast') cmd = null; } // the behavior was re-selected: its clock restarted
     const dt = Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
     if (cmd === 'start' && !running) { running = true; tStart = t; tFront = -1; }
     if (cmd === 'stop' && running) {
       running = false; tStop = t; tFront = -1;
       // keep going the same way: the next front-facing angle ahead, far enough to slow down smoothly (starts at today's speed, eases out to nothing)
       v0 = Math.max(speed, 120); yaw0 = yaw; rem = Math.ceil((yaw + v0 * 0.35) / 360) * 360 - yaw; T = (2 * rem) / v0;
+    }
+    if (cmd === 'coast') {
+      // let go mid-spin: carry on the same way round from that angle, slow down to the front-facing angle ahead, then go dizzy (the stop below, from a spin that did not come from Start)
+      running = false; tStop = t; tFront = -1; sweep = 0; grow = 0; thin = 0; wind = 0;
+      yaw = coastYaw; const d = coastSpeed < 0 ? -1 : 1; v0 = Math.max(Math.abs(coastSpeed), 120); yaw0 = yaw; speed = v0;
+      rem = d > 0 ? Math.ceil((yaw + v0 * 0.35) / 360) * 360 - yaw : Math.floor((yaw - v0 * 0.35) / 360) * 360 - yaw;
+      T = (2 * Math.abs(rem)) / v0;
     }
     cmd = null;
 
@@ -71,6 +79,8 @@ export const createLoading = (spinSpeed = SPIN) => {
     behavior,
     start() { cmd = 'start'; },
     stop() { cmd = 'stop'; },
+    /** let go of a spin you were driving yourself: keep turning the same way from `yaw` (degrees) at `speed` (deg/s, negative = the other way round), wind down to the front, then dizzy */
+    coast(yaw: number, speed: number) { coastYaw = yaw; coastSpeed = speed; cmd = 'coast'; },
     /** true from Start until Stop */
     get running() { return running; },
     /** true once, after Stop, the spin has wound down and the ghost faces the front (the dizzy eyes are then showing) */

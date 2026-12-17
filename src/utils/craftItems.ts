@@ -7,7 +7,7 @@ const files = import.meta.glob<ImageMetadata>(
 
 // Optional per-file overrides, keyed by filename (without folder).
 // Anything not listed falls back to a title derived from the filename.
-type Meta = { og?: string; cardCrop?: [number, number, number, number]; cardClip?: number; videos?: string[]; labels?: string[]; link?: string; id?: string; title?: string; description?: string; tags?: string[]; year?: number };
+type Meta = { popupClip?: number; cardGif?: string; og?: string; cardCrop?: [number, number, number, number]; cardClip?: number; videos?: string[]; labels?: string[]; link?: string; id?: string; title?: string; description?: string; tags?: string[]; year?: number };
 // Edited in /debug/craft-years and cleaned up. `year` orders the page (newest first) and shows on each card.
 const meta: Record<string, Meta> = {
 	"3.png": { id: "community-center-01", title: "Community Center - 01", year: 2021, tags: ["Form", "Illustrations"], description: "Early attempts at designing for human-to-human interaction." },
@@ -34,7 +34,9 @@ const meta: Record<string, Meta> = {
 		videos: ["1.47pm", "1.50pm", "2.32pm", "4.47pm", "partytime-off", "partytime-on"].map((n) => `/assets/projects/musibuddy/${n}.mp4`),
 		labels: ["1.47 PM", "1.50 PM", "2.32 PM", "4.47 PM", "Party Off", "Party On"],   // the popup's tab switcher
 		og: "public/assets/projects/musibuddy/og-party-on.jpg",   // the shared link's preview: the same crop the card shows, from the Party On clip
+		cardGif: "/assets/projects/musibuddy/party-on-crop.gif",   // the card shows this cropped gif (the popup still plays the video clips, with sound)
 		cardCrop: [488, 38, 726, 644],   // the card shows only this part of the Party On clip: x, y, width, height in its 1280 x 720 frame (from where the picture starts, so the empty white on the left and the black frame are gone)
+		popupClip: 3,   // the popup opens on 4.47 PM
 		cardClip: 5,   // the grid card only plays the last clip (Party On), looped; the popup plays all of them, with sound
 		link: "/works/musibuddy", id: "musi-buddy", title: "MusiBuddy - 01", year: 2025, tags: ["Motion", "Interaction", "Form"],
 		description: "An interactive speaker that reads the room to set the mood, from a focused afternoon to the party at night.",
@@ -45,8 +47,8 @@ const meta: Record<string, Meta> = {
 	"map-wall.png": { id: "map-wall", title: "Map Wall", year: 2023, tags: ["Form", "Illustrations", "Brand", "Visual Design"], description: "An 8' × 4' experiential map wall designed for the Shell India office cafeteria." },
 	"shell-signage.png": { id: "shell-signage", title: "Shell Signage", year: 2023, tags: ["Brand", "Visual Design", "Illustrations"], description: "A comprehensive office wayfinding package designed for the Shell India office cafeteria." },
 	"notionify.gif": { link: "https://notion-nify.vercel.app/", id: "notionify", title: "Notionify", year: 2026, tags: ["AI", "Dev"], description: "Paste in gibberish and convert it into a Notion database." },
-	// the same gif shown as its own card: a key "file#name" reuses the image of "file"
-	"hero-musibuddy.gif#02": { link: "/works/musibuddy", id: "musi-buddy-02", title: "MusiBuddy - 02", year: 2025, tags: ["Motion", "Interaction", "Visual Design"], description: "Branding for an interactive speaker project." },
+	// MusiBuddy - 02: the hero gif cropped around the speaker (musibuddy-02-crop.gif)
+	"musibuddy-02-crop.gif": { link: "/works/musibuddy", id: "musi-buddy-02", title: "MusiBuddy - 02", year: 2025, tags: ["Motion", "Interaction", "Visual Design"], description: "Branding for an interactive speaker project." },
 	"tower-1.gif": { id: "neopolis", title: "Neopolis", year: 2023, tags: ["Motion", "Illustrations"], description: "Podium programming diagrams for a high-rise residential tower." },
 };
 // Marked "delete this" in the table: kept out of the page (the image files are still in src/assets/projects/craft/).
@@ -102,6 +104,8 @@ const items = entries
 			videos: m.videos ?? [],
 			cardClip: m.cardClip ?? 0,
 			cardCrop: m.cardCrop ?? null,
+			cardGif: m.cardGif ?? "",
+			popupClip: m.popupClip ?? m.cardClip ?? 0,
 			og: m.og ?? "",
 			labels: m.labels ?? [],
 			link: m.link ?? "",

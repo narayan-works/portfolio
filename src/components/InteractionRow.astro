@@ -1,0 +1,182 @@
+---
+/**
+ * InteractionRow — one interaction of a case study: heading + a line of copy, then the orange block with the
+ * recorded GIF beside its annotated drawing, and (optionally) the real UI running live underneath.
+ *
+ *   <InteractionRow title="Entering" phase="PAGE" id="entering"
+ *     lead="How do you capture a link without breaking flow?"
+ *     body="One extra decision, and it's the one that matters."
+ *     gif="/assets/…/right-click.gif" drawing="/assets/…/entering.png"
+ *     caption="Right-click, save, done.">
+ *     <div slot="live"><DotKitDemo demo="entering" client:visible /></div>   // optional
+ *   </InteractionRow>
+ *
+ * Replaces the four copy-pasted `interaction-media-*` blocks (and their CSS) that lived inside dot-threads.mdx.
+ */
+import ProjectSection from "./ProjectSection.astro";
+
+interface Props {
+    title: string;
+    id?: string;
+    /** Where the interaction happens: PAGE (on any web page), DOT (on one saved dot), WORLD (across all of them). */
+    phase?: "PAGE" | "DOT" | "WORLD";
+    /** The design question this interaction answers, shown in bold before the body copy. */
+    lead?: string;
+    /** Body copy (HTML allowed). A prop rather than a slot because MDX wraps loose slot text in its own <p>. */
+    body?: string;
+    gif: string;
+    gifAlt?: string;
+    drawing: string;
+    drawingAlt?: string;
+    caption?: string;
+    /** Label above the live frame. */
+    liveLabel?: string;
+}
+
+const {
+    title,
+    id,
+    phase,
+    lead,
+    body,
+    gif,
+    gifAlt = `${title} interaction`,
+    drawing,
+    drawingAlt = `${title} annotations`,
+    caption,
+    liveLabel = "Try it — the real UI, dummy data",
+} = Astro.props;
+
+const hasLive = Astro.slots.has("live");
+---
+
+<ProjectSection title={title} id={id} hideTitle={true}>
+    {phase && <div class="ir-phase left-align">{phase}</div>}
+    <h2 class="left-align">{title}</h2>
+    <p class="left-align half-width">
+        {lead && <strong>{lead}</strong>}{" "}{body && <Fragment set:html={body} />}
+    </p>
+    <slot name="extra" />
+</ProjectSection>
+
+<figure class="interaction-media-container">
+    <div class="interaction-media-block">
+        <div class="interaction-media-left">
+            <img src={gif} alt={gifAlt} loading="lazy" decoding="async" />
+        </div>
+        <div class="interaction-media-right">
+            <img src={drawing} alt={drawingAlt} loading="lazy" decoding="async" />
+        </div>
+    </div>
+    {
+        hasLive && (
+            <div class="ir-live">
+                <div class="ir-live-label">{liveLabel}</div>
+                <slot name="live" />
+            </div>
+        )
+    }
+    {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+    .ir-phase {
+        font-family: "Google Sans", sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: var(--project-category-hover-color, var(--text-tertiary));
+        margin-bottom: 6px;
+    }
+
+    .interaction-media-container {
+        width: calc(100% + 40px);
+        margin-left: -20px;
+        margin-right: -20px;
+        margin-top: 1.25rem;
+        margin-bottom: 4rem;
+        box-sizing: border-box;
+    }
+    .interaction-media-block {
+        background: #ffa760;
+        padding: 24px;
+        display: flex;
+        align-items: stretch;
+        gap: 20px;
+        width: 100%;
+    }
+    .interaction-media-left {
+        flex: 2;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+    }
+    .interaction-media-left img {
+        width: 100%;
+        height: auto;
+        border-radius: 6px;
+        box-shadow: 0 16px 32px rgba(0, 0, 0, 0.15);
+        display: block;
+    }
+    .interaction-media-right {
+        flex: 1;
+        position: relative;
+    }
+    .interaction-media-right img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        object-position: top left;
+    }
+
+    /* the live frame hangs directly under the orange block, same width */
+    .ir-live {
+        margin-top: 12px;
+    }
+    .ir-live-label {
+        font-family: var(--font-sans);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-tertiary);
+        margin-bottom: 8px;
+    }
+
+    .interaction-media-container figcaption {
+        text-align: center;
+        font-size: var(--text-sm);
+        color: var(--text-tertiary);
+        margin-top: 0.5rem;
+    }
+
+    @media (max-width: 768px) {
+        .interaction-media-block {
+            flex-direction: column;
+            gap: 24px;
+            padding: 20px;
+        }
+        .interaction-media-left,
+        .interaction-media-right {
+            width: 100%;
+        }
+        .interaction-media-right {
+            position: relative;
+            height: auto;
+        }
+        .interaction-media-right img {
+            position: static;
+            width: 100%;
+            height: auto;
+        }
+    }
+
+    /* no right-click / hover on touch: the GIF carries the interaction, so the live frame (and its label) go away */
+    @media (hover: none), (pointer: coarse) {
+        .ir-live {
+            display: none;
+        }
+    }
+</style>
