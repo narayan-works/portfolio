@@ -7,6 +7,7 @@ import { items, groupYear } from "../../utils/craftItems";
 export async function getStaticPaths() {
 	const cards = items.map((i) => ({ id: i.id, title: i.title, description: i.description, image: i.image as ImageMetadata | null, year: i.year }));
 	cards.unshift({ id: "booo", title: "booo", description: "My portfolio buddy, helps host my digital space when I'm not around. It can do a bunch of cool tricks (honestly a lot cooler than Grokbot). Come check it out!", image: null, year: groupYear });
+	cards.push({ id: "mickey-states", title: "Mickey States", description: "Motion design for communicating states in my pixel-to-mac dictation app.", image: null, year: groupYear });
 	cards.push({ ...cards[0], id: "boo" }, { ...cards[0], id: "ghost" });   // the older links (/craft/boo/, /craft/ghost/) still work and open the same card
 	return cards.map((c) => ({ params: { id: c.id }, props: { c } }));
 }

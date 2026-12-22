@@ -60,7 +60,7 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 						<GhostCard client:visible />
 					</div>
 					<div class="craft-body">
-						<h2 class="craft-card-title" style="text-transform: lowercase;">booo</h2>
+						<h2 class="craft-card-title">booo</h2>
 						<p class="craft-card-desc">My portfolio buddy, helps host my digital space when I'm not around. It can do a bunch of cool tricks (honestly a lot cooler than Grokbot). Come check it out!</p>
 						<div class="craft-meta">
 							{["Interaction", "Dev", "Motion", "Form"].map((t) => (
@@ -70,6 +70,21 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 						</div>
 					</div>
 				</button>
+			</article>
+			<article class="craft-card" data-tags="AI|Motion|Interaction|Dev" data-year={groupYear} data-id="mickey-states">
+				<div class="craft-media">
+					<mickey-states></mickey-states>
+				</div>
+				<div class="craft-body">
+					<h2 class="craft-card-title">Mickey States</h2>
+					<p class="craft-card-desc">Motion design for communicating states in my pixel-to-mac dictation app.</p>
+					<div class="craft-meta">
+						{["AI", "Motion", "Interaction", "Dev"].map((t) => (
+							<span class="craft-tag" style={`background: ${tagColor(t)};`}>{t}</span>
+						))}
+						<span class="craft-date">{groupYear}</span>
+					</div>
+				</div>
 			</article>
 			{
 				items.map((item) => (
@@ -188,8 +203,9 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 		if (popOpen) return;
 		const img = card.querySelector<HTMLImageElement>(".craft-media img");
 		const vid = card.querySelector<HTMLVideoElement>(".craft-media video");
-		if (!img && !vid) return;
-		const srcW = vid ? 1152 : img!.naturalWidth, srcH = vid ? 648 : img!.naturalHeight;   // (the clips are 1152 x 648 once their black frame is cropped)
+		const live = card.querySelector(".craft-media mickey-states");     // drawn in code, not a picture: the popup gets its own copy
+		if (!img && !vid && !live) return;
+		const srcW = live ? 1200 : vid ? 1152 : img!.naturalWidth, srcH = live ? 900 : vid ? 648 : img!.naturalHeight;   // (the clips are 1152 x 648 once their black frame is cropped)
 		popOpen = true;
 		const hash = "#" + slugOf(card);                                   // the address bar shows the card's link while its popup is open
 		history.replaceState(history.state, "", hash);
@@ -206,7 +222,7 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 		const media = document.createElement("div");
 		media.className = "craft-pop-media";
 		let popTabs: HTMLElement | null = null;
-		const big: HTMLImageElement | HTMLVideoElement = vid ? document.createElement("video") : document.createElement("img");
+		const big: HTMLElement = document.createElement(live ? "mickey-states" : vid ? "video" : "img");
 		if (vid) {
 			const v = big as HTMLVideoElement;
 			v.className = "craft-video";
@@ -241,12 +257,12 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 				popTabs = tabs;
 			}
 			v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });   // if the browser still refuses sound, play it muted
-		} else {
+		} else if (img) {
 			(big as HTMLImageElement).src = img!.currentSrc || img!.src;
 			(big as HTMLImageElement).alt = img!.alt;
 		}
 		// the popup hugs the image: the image is as big as fits in min(880px, window width) x 3/4 of the window height, and the panel is exactly that wide
-		const ratio = (srcW || Number((img ?? vid)!.getAttribute("width")) || 1) / (srcH || Number((img ?? vid)!.getAttribute("height")) || 1);
+		const ratio = (srcW || Number((img ?? vid)?.getAttribute("width")) || 1) / (srcH || Number((img ?? vid)?.getAttribute("height")) || 1);
 		const vw0 = document.documentElement.clientWidth, vh0 = document.documentElement.clientHeight;
 		media.style.width = Math.round(Math.min(Math.min(vw0 - 24, 880) - 32, vh0 * 0.75 * ratio)) + "px";
 		media.append(big);
@@ -461,6 +477,7 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 
 	import { play } from "cuelume";
 	import { attachShareMenu } from "../utils/shareMenu";
+	import "../utils/mickeyStates";
 
 	// Masonry that reads horizontally: cards go in order, each into the shortest column (so the first row is left to right, then it continues
 	// down). The cards stay where they are in the page (no DOM moves, the Ghost island is untouched): each one is only positioned.
@@ -559,6 +576,8 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 	.craft-pop-panel, .craft-pop-surface { background: var(--bg-surface); border: 1px solid var(--border-subtle); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.06); }
 	.craft-pop-panel, .craft-pop-surface { background: var(--craft-outer); }
 	.craft-pop-media { background: var(--craft-white-media); }
+	mickey-states { display: block; aspect-ratio: 4 / 3; background: #181818; }
+	mickey-states svg { display: block; width: 100%; height: 100%; }
 	/* while a card's popup is open its place in the grid shows a dummy UI (the card's own content is hidden but still holds its size) */
 	.craft-card.is-popped { position: relative; }
 	.craft-card.is-popped > *:not(.craft-card-dummy) { visibility: hidden; }
@@ -579,7 +598,7 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 	.craft-pop-media video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; transform: scale(1.116); }   /* the clips' black frame, cropped off */
 	.craft-pop-body { padding: 15px 0 0; display: flex; flex-direction: column; gap: 4px; }   /* tight between the title and the description; the tags row gets its own space below */
 	.craft-pop-body > .craft-pop-meta { margin-top: 20px; }   /* + the 4px gap = 24px between the description and the tags */
-	.craft-pop-title { margin: 0; font-family: "Google Sans", var(--font-sans), sans-serif; font-size: var(--craft-title-size); font-weight: var(--craft-title-weight); letter-spacing: var(--craft-title-ls); line-height: 1.2; color: var(--craft-ink); text-transform: capitalize; }
+	.craft-pop-title { margin: 0; font-family: "Google Sans", var(--font-sans), sans-serif; font-size: var(--craft-title-size); font-weight: var(--craft-title-weight); letter-spacing: var(--craft-title-ls); line-height: 1.2; color: var(--craft-ink); text-transform: lowercase; }
 	.craft-pop-desc { margin: 0; font-family: "Google Sans", var(--font-sans), sans-serif; font-size: var(--craft-desc-size); font-weight: var(--craft-desc-weight); line-height: var(--craft-desc-lh); color: var(--craft-ink-2); max-width: 560px; }
 	.craft-pop-head { display: flex; align-items: center; justify-content: flex-start; gap: 12px; }   /* the button sits right next to the title */
 	.craft-pop-close svg, .craft-pop-share svg { display: block; }
@@ -788,7 +807,7 @@ import { items, allTags, tagColor, groupYear } from "../utils/craftItems";
 		letter-spacing: var(--craft-title-ls);
 		line-height: 1.2;
 		color: var(--craft-ink);
-		text-transform: capitalize;
+		text-transform: lowercase;
 	}
 
 	.craft-card-desc {
