@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import GhostStage from './GhostStage';
 import { createHomeGreeting } from './homeGreeting';
 import { Typer } from './Typer';
+import { createIntroSound, PACKS, type SoundPack } from './introSound';
 import { DitherGreen, LookPreview, LOOKS, getLook, setLook, type DitherApi, type Look } from './DitherGreen';
 
 const SEEN = 'ghostIntroSeen';    // sessionStorage: the intro plays once per visit (per tab); a reload plays the same intro in place at the logo
@@ -54,6 +55,10 @@ export default function HomeGreetingStage() {
   const [green, setGreen] = useState<'on' | 'off'>('off');   // the full-screen green behind the first-load ghost
   const greenApi = useRef<DitherApi | null>(null);
   const [look, setLookState] = useState<Look>(getLook);
+  const sound = useMemo(() => createIntroSound(), []);
+  const [pack, setPack] = useState<SoundPack>('off');
+  const packRef = useRef<SoundPack>('off');   // read by the run that is starting
+  useEffect(() => () => sound.stop(), [sound]);
   const flown = useRef(false);                 // the big ghost has landed at the logo
   const [dock, setDock] = useState<{ left: number; top: number; size: number } | null>(null); // set once it is the logo
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);                // while big: follows the placeholder
@@ -82,15 +87,21 @@ export default function HomeGreetingStage() {
     let alive = true; const ready = () => { if (alive) hg.loaded = true; };
     const whenLoaded = () => { (document as any).fonts?.ready ? (document as any).fonts.ready.then(ready, ready) : ready(); };
     if (document.readyState === 'complete') whenLoaded(); else window.addEventListener('load', whenLoaded, { once: true });
-    hg.onWake = () => { if (fresh) setLine('waking up'); }; // it stirs: the first line comes in
+    sound.begin(packRef.current); if (fresh) sound.cue('sleep'); // (silent until a button has been clicked)
+    hg.onWake = () => { sound.cue('wake'); if (fresh) setLine('waking up'); }; // it stirs: the first line comes in
+    hg.onSpin = () => sound.cue('spin');
+    hg.onTurn = (deg, speed, yaw) => sound.turn(deg, speed, yaw);
     hg.onHandoff = () => {
+      sound.cue('hello');
       setLine('');                           // load -> hi: "waking up" is backspaced away as it turns to say hi (no text for the hi)
       // the header opens out from the middle, and the old logo image goes (the ghost is the logo)
       findLogo()?.style.setProperty('visibility', 'hidden');
       document.documentElement.removeAttribute('data-ghost-intro');
       headers().forEach((h) => { h.style.transition = `clip-path ${HEADER_MS}ms cubic-bezier(.2,.75,.2,1)`; h.style.clipPath = OPEN; });
     };
+    hg.onLeave = () => {};
     if (fresh) hg.onLeave = () => {        // the hands go back: the ghost flies to the logo, shrinking
+      sound.cue('fly');
       const el = box.current, lg = findLogo();
       if (!el || !lg) return;
       // the green opens out from the middle to show the page's own background (a growing hole in the green), as the ghost sets off
@@ -105,7 +116,7 @@ export default function HomeGreetingStage() {
       el.style.transition = `transform ${FLY}ms cubic-bezier(.55,0,.25,1)`;
       el.style.transform = `translate(${dx}px, ${dy}px) scale(${k})`;
       // landed: the same ghost (not rebuilt) simply gets the logo's own size, so the lines are crisp at that size
-      setTimeout(() => { el.style.transition = 'none'; el.style.transform = ''; flown.current = true; setDock(dockAt(lg)); }, FLY);
+      setTimeout(() => { sound.cue('land'); el.style.transition = 'none'; el.style.transform = ''; flown.current = true; setDock(dockAt(lg)); }, FLY);
     };
     return () => { alive = false; window.removeEventListener('load', whenLoaded); document.documentElement.removeAttribute('data-ghost-intro'); document.documentElement.removeAttribute('data-ghost-seen'); headers().forEach((h) => { h.style.transition = ''; h.style.clipPath = ''; }); };
   }, [hg, n, fresh]);
@@ -132,6 +143,7 @@ export default function HomeGreetingStage() {
 
   // replay: 'reload' = the intro played in place at the logo (what a reload does); 'fresh' = the first-load version with the big ghost
   const replay = (m: 'fresh' | 'reload') => {
+    sound.unlock();
     try { sessionStorage.removeItem(SEEN); } catch { /* */ }
     findLogo()?.style.setProperty('visibility', ''); logoEl.current = null; setReady(false); setDock(null);
     setMode(m); hg.play(); setN((x) => x + 1);
@@ -164,6 +176,12 @@ export default function HomeGreetingStage() {
         ))}
       </div>
       <div style={{ font: '12px ui-monospace, Menlo, monospace', color: '#888', maxWidth: 520, textAlign: 'center' }}>Pick a green, then "replay (first load)". The home page uses the one picked here; it crumbles away at the end.</div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+        {PACKS.map((p) => (
+          <button key={p.id} aria-pressed={pack === p.id} onClick={() => { packRef.current = p.id; setPack(p.id); replay('fresh'); }}
+            style={{ ...btnStyle, background: pack === p.id ? '#364CE4' : 'transparent', color: pack === p.id ? '#fff' : '#364CE4' }}>{p.label}</button>
+        ))}
+      </div>
       <div style={{ display: 'flex', gap: 8 }}>
         <button onClick={() => replay('reload')} style={btnStyle}>replay (reload)</button>
         <button onClick={() => replay('fresh')} style={{ ...btnStyle, background: 'transparent', color: '#364CE4' }}>replay (first load)</button>

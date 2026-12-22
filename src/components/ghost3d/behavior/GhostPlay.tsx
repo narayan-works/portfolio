@@ -181,17 +181,17 @@ function GhostModal({ onClose, from }: { onClose: () => void; from: DOMRect | nu
     </div>, document.body);
 }
 
-const WIGGLE_FOR = 500, LAUGH_AFTER = 2000, TURN_GAP = 600, SLEEP_AFTER = 8000, EDGE = 14;
+const TURNS = 4, WIGGLE_FOR = 500, LAUGH_AFTER = 2000, TURN_GAP = 600, SLEEP_AFTER = 8000, EDGE = 14;
 
 /** the playground: a stage with the real triggers baked in, and a list that plays each behavior on demand */
-export function GhostPlayground({ compact = false }: { compact?: boolean }) {
+export function GhostPlayground({ compact = false, calm = false }: { compact?: boolean; calm?: boolean }) {   // calm: no "no" at the edge of the stage and no hello when it wakes (for recordings, where the cursor comes and goes)
   const kit = useMemo(makeKit, []);
   const stage = useRef<HTMLDivElement>(null), ghostBox = useRef<HTMLDivElement>(null);
   const [forced, setForced] = useState<PlayId | null>(null);
   const [yes, setYes] = useState(false), [edge, setEdge] = useState(false), [asleep, setAsleep] = useState(false);
   const [waving, setWaving] = useState(false), [poking, setPoking] = useState(false), [giggling, setGiggling] = useState(false);
   const asleepRef = useRef(false);
-  const wig = useRef({ lx: 0, ly: 0, dx: 0, dy: 0, last: 0, streak: 0, on: false, timer: 0 });
+  const wig = useRef({ lx: 0, ly: 0, dx: 0, dy: 0, last: 0, streak: 0, nx: 0, ny: 0, on: false, timer: 0 });
 
   useEffect(() => {
     kit.greeter.onDone = () => { kit.watch.prime(); setWaving(false); };
@@ -203,12 +203,12 @@ export function GhostPlayground({ compact = false }: { compact?: boolean }) {
   useEffect(() => {
     let timer = 0;
     const arm = () => { clearTimeout(timer); timer = window.setTimeout(() => { asleepRef.current = true; setAsleep(true); }, SLEEP_AFTER); };
-    const wake = () => { if (asleepRef.current) { asleepRef.current = false; setAsleep(false); kit.greeter.play(); setWaving(true); } };
+    const wake = () => { if (asleepRef.current) { asleepRef.current = false; setAsleep(false); if (!calm) { kit.greeter.play(); setWaving(true); } } };
     const input = () => { wake(); arm(); };
     const evs = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart'];
     evs.forEach((e) => window.addEventListener(e, input, { passive: true })); arm();
     return () => { clearTimeout(timer); evs.forEach((e) => window.removeEventListener(e, input)); };
-  }, [kit]);
+  }, [kit, calm]);
 
   // the stage: the edge of the box says "no"; wiggling over the ghost makes it laugh
   const onStageMove = (e: React.PointerEvent) => {
@@ -217,16 +217,18 @@ export function GhostPlayground({ compact = false }: { compact?: boolean }) {
     const gb = ghostBox.current?.getBoundingClientRect();               // the body, the same box the ghost uses for "over"
     setPetMe(!!gb && Math.abs(e.clientX - (gb.left + gb.width / 2)) < 0.26 * gb.width && Math.abs(e.clientY - (gb.top + gb.height / 2)) < 0.34 * gb.height);
     const zr = zoneEl.current?.getBoundingClientRect(); if (zr) setInZone(Math.hypot(e.clientX - (zr.left + zr.width / 2), e.clientY - (zr.top + zr.height / 2)) < zr.width / 2);
-    setEdge(e.clientX - r.left < EDGE || r.right - e.clientX < EDGE || e.clientY - r.top < EDGE || r.bottom - e.clientY < EDGE);
+    setEdge(!calm && (e.clientX - r.left < EDGE || r.right - e.clientX < EDGE || e.clientY - r.top < EDGE || r.bottom - e.clientY < EDGE));
     const g = ghostBox.current?.getBoundingClientRect(), w = wig.current, now = performance.now();
-    if (!g || Math.hypot(e.clientX - (g.left + g.width / 2), e.clientY - (g.top + g.height * 0.56)) > 110) { w.streak = 0; return; }
+    if (!g || Math.hypot(e.clientX - (g.left + g.width / 2), e.clientY - (g.top + g.height * 0.56)) > 110) { w.streak = 0; w.nx = w.ny = 0; return; }
     const dx = e.clientX - w.lx, dy = e.clientY - w.ly;
-    if ((Math.abs(dx) > 5 && Math.sign(dx) !== Math.sign(w.dx) && w.dx) || (Math.abs(dy) > 5 && Math.sign(dy) !== Math.sign(w.dy) && w.dy)) {
-      if (now - w.last > TURN_GAP) w.streak = now; w.last = now;
-      if (!w.on && now - w.streak >= WIGGLE_FOR) { w.on = true; kit.giggler.set(true); setGiggling(true); }
+    const tx = Math.abs(dx) > 8 && Math.sign(dx) !== Math.sign(w.dx) && !!w.dx, ty = Math.abs(dy) > 8 && Math.sign(dy) !== Math.sign(w.dy) && !!w.dy;
+    if (tx || ty) {                                                    // a wiggle is several quick turns back and forth along one line; a straight or curved move has none (or one)
+      if (now - w.last > TURN_GAP) { w.streak = now; w.nx = w.ny = 0; }
+      if (tx) w.nx++; if (ty) w.ny++; w.last = now;
+      if (!w.on && Math.max(w.nx, w.ny) >= TURNS && now - w.streak >= WIGGLE_FOR) { w.on = true; kit.giggler.set(true); setGiggling(true); }
       if (w.on) { clearTimeout(w.timer); w.timer = window.setTimeout(() => { w.on = false; kit.giggler.set(false); }, LAUGH_AFTER); }
     }
-    if (Math.abs(dx) > 5) { w.dx = dx; w.lx = e.clientX; } if (Math.abs(dy) > 5) { w.dy = dy; w.ly = e.clientY; }
+    if (Math.abs(dx) > 8) { w.dx = dx; w.lx = e.clientX; } if (Math.abs(dy) > 8) { w.dy = dy; w.ly = e.clientY; }
   };
 
   const play = (p: (typeof PLAYS)[number]) => {                      // the list: force one behavior for a few seconds
@@ -311,10 +313,10 @@ export function GhostPlayground({ compact = false }: { compact?: boolean }) {
   };
   const [nope, setNope] = useState(false);                            // the cursor is on "Don't click": it says no (and clicking it anyway makes it sad)
   useEffect(() => {                                                  // rest on the body for a moment ("Pet it") and it giggles, until you leave it
-    if (!petMe || forced) { setPetting(false); if (!wig.current.on) kit.giggler.set(false); return; }
+    if (!petMe || forced || calm) { setPetting(false); if (!wig.current.on) kit.giggler.set(false); return; }
     const t = window.setTimeout(() => { setPetting(true); kit.giggler.set(true); }, 700);
     return () => clearTimeout(t);
-  }, [petMe, forced, kit]);
+  }, [petMe, forced, kit, calm]);
 
   useEffect(() => {                                                  // while the loading plays, watch for the spin to wind down to the dizzy eyes
     if (forced !== 'loading') { setDizzy(false); return; }
@@ -326,7 +328,7 @@ export function GhostPlayground({ compact = false }: { compact?: boolean }) {
   const now: PlayId = forced ?? (edge || nope ? 'no' : giggling || petting ? 'giggle' : waving ? 'wave' : poking ? 'poke' : yes ? 'nod' : asleep ? 'sleep' : inZone ? 'curious' : 'idle');
   const behavior = forced ? kit.of(forced) : edge || nope ? kit.noer.behavior : giggling || petting ? kit.giggler.behavior : waving ? kit.greeter.behavior : poking ? kit.poker.behavior : yes ? kit.nodder.behavior : asleep ? sleep : kit.watch;
 
-  const status = spinning ? 'booo is spinning 🌀' : petMe && !forced && !petting ? 'pet booo 🐾' : dizzy ? 'booo is dizzy 😵‍💫' : STATUS[now];
+  const status = spinning ? 'booo is spinning 🌀' : petMe && !forced && !petting && !giggling && !calm ? 'pet booo 🐾' : dizzy ? 'booo is dizzy 😵‍💫' : STATUS[now];
   const mono = (size: number, color: string, weight = 500): React.CSSProperties => ({ font: `${weight} ${size}px ui-monospace, Menlo, monospace`, color });
 
   return (

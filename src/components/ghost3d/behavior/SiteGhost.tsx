@@ -19,6 +19,7 @@ import { sad } from './sad';
 import { sleep } from './sleep';
 import { createGreeting } from './greeting';
 import { createLoading } from './loading';
+import { createIntroSound } from './introSound';
 import { Typer } from './Typer';
 import { DitherGreen, type DitherApi } from './DitherGreen';
 
@@ -45,6 +46,8 @@ const Z_INTRO = 2147483000, Z_DOCK = 20001; // above everything during the intro
 const headers = () => Array.from(document.querySelectorAll<HTMLElement>('.bar-navigation, .home-navigation'));
 const HIDDEN = 'inset(0 50% 0 50%)', OPEN = 'inset(-60px -60px -60px -60px)'; // (open is a little past the edges so a shadow is not cut)
 const root = () => document.documentElement;
+/** booo's hello, by the visitor's own clock (evening runs through the night, until 5am) */
+const greetingNow = () => { const h = new Date().getHours(); return h >= 5 && h < 12 ? 'booo says good morning!' : h >= 12 && h < 17 ? 'booo says good afternoon!' : 'booo says good evening!'; };
 
 /** the site logo (the bar header's; falls back to the classic header's) */
 function findLogo(): HTMLElement | null {
@@ -85,10 +88,13 @@ const startMode = (): Mode => ((window as any).__siteGhostGaveUp ? 'plain' : loc
 
 export default function SiteGhost() {
   const hg = useMemo(() => createHomeGreeting(), []);
+  const introSound = useMemo(() => createIntroSound(), []);
   const [mode] = useState<Mode>(startMode);
   const fresh = mode === 'fresh';
   const [intro, setIntro] = useState(mode !== 'plain');          // the intro behavior is driving the ghost
   const [giggling, setGiggling] = useState(false);
+  const [hello, setHello] = useState('');                        // the greeting as a header caption
+  useEffect(() => { if (!hello) return; const id = window.setTimeout(() => setHello(''), 6000); return () => clearTimeout(id); }, [hello]);
   const [line, setLine] = useState('');                          // the text under the big ghost: '' -> 'waking up...' -> ''
   const [green, setGreen] = useState<'on' | 'off'>(fresh ? 'on' : 'off');
   const [landed, setLanded] = useState(false);                   // fresh: the big ghost has flown into the logo
@@ -134,9 +140,28 @@ export default function SiteGhost() {
     let alive = true; const ok = () => { if (alive) hg.loaded = true; };
     const whenLoaded = () => { (document as any).fonts?.ready ? (document as any).fonts.ready.then(ok, ok) : ok(); };
     if (document.readyState === 'complete') whenLoaded(); else window.addEventListener('load', whenLoaded, { once: true });
-    hg.onWake = () => { if (fresh) setLine('waking up'); };    // it stirs: the first line comes in
+    // sound: only after a click or a key, never by itself
+    let spinning = false, heard = false;
+    const start = () => {
+      if (heard || !alive) return;
+      heard = true; introSound.begin('mix');
+      if (spinning) introSound.cue('spin');                       // joining late: pick up where the intro is
+    };
+    const tap = (e: Event) => {
+      if (e.type === 'click' && fresh) { e.preventDefault(); e.stopPropagation(); }   // nothing under the green gets the click
+      void introSound.unlock(); start(); hg.wake();
+    };
+    const unlisten = () => { window.removeEventListener('click', tap, true); window.removeEventListener('keydown', tap, true); };
+    window.addEventListener('click', tap, true); window.addEventListener('keydown', tap, true);
+    hg.maxSleep = fresh ? Infinity : 0;                          // the big ghost sleeps until that click: nothing starts by itself
+    if (fresh) setLine(matchMedia('(pointer: coarse)').matches ? 'tap to wake booo up' : 'click to wake booo up');
+    hg.onWake = () => { introSound.cue('wake'); if (fresh) setLine('waking up'); };    // it stirs: the first line comes in
+    hg.onSpin = () => { spinning = true; introSound.cue('spin'); };
+    hg.onTurn = (deg, speed, yaw) => introSound.turn(deg, speed, yaw);
     hg.onHandoff = () => {                                     // load -> hi: "waking up" is backspaced away, the header opens out from the middle, the old logo image goes
-      setLine('');
+      spinning = false; introSound.cue('hello');
+      setLine(fresh ? greetingNow() : '');
+      if (!fresh) setHello(`*${greetingNow()}*`);                 // a reload: no big ghost, so it says it in the header
       markGhost(); root().removeAttribute('data-ghost-intro');
       if (root().hasAttribute('data-ghost-reload')) {                       // a reload: the content (held back until now, everything but the header) comes in with the header opening
         root().setAttribute('data-ghost-reveal', ''); root().removeAttribute('data-ghost-reload');
@@ -144,10 +169,11 @@ export default function SiteGhost() {
       }
       headers().forEach((h) => { h.style.transition = `clip-path ${HEADER_MS}ms cubic-bezier(.2,.75,.2,1)`; h.style.clipPath = OPEN; });
     };
-    hg.onDone = () => setIntro(false);                         // the intro is over: it idles and watches the cursor from here
+    hg.onDone = () => { unlisten(); setIntro(false); setHello(`*${greetingNow()}*`); };                         // the intro is over: it idles and watches the cursor from here
     if (fresh) hg.onLeave = () => {                            // the hands go back: the ghost flies to the logo, shrinking, as the green opens out
       const el = box.current, lg = findLogo();
       if (!el || !lg) return;
+      unlisten(); introSound.cue('fly');                       // the page is clickable again
       setTimeout(() => root().removeAttribute('data-ghost-framehold'), FLY * 0.55);                         // the edge frame comes up out of the crumble, as the last blocks (the edge ones) go
       greenApi.current?.reveal(FLY, () => { setGreen('off'); root().style.overflow = ''; });   // the dithered green crumbles away
       frozen.current = true; logoEl.current = lg; setLine('');
@@ -159,10 +185,10 @@ export default function SiteGhost() {
       el.style.transition = `transform ${FLY}ms cubic-bezier(.55,0,.25,1)`;
       el.style.transform = `translate(${dx}px, ${dy}px) scale(${k})`;
       // landed: the same ghost (not rebuilt) simply gets the logo's own size, so the lines are crisp at that size
-      setTimeout(() => { el.style.transition = 'none'; el.style.transform = ''; setDock(dockAt(lg)); setLanded(true); }, FLY);
+      setTimeout(() => { introSound.cue('land'); el.style.transition = 'none'; el.style.transform = ''; setDock(dockAt(lg)); setLanded(true); }, FLY);
     };
-    return () => { alive = false; window.removeEventListener('load', whenLoaded); root().removeAttribute('data-ghost-intro'); root().removeAttribute('data-ghost-reload'); root().style.overflow = ''; headers().forEach((h) => { h.style.transition = ''; h.style.clipPath = ''; }); };
-  }, [hg, mode, fresh]);
+    return () => { alive = false; unlisten(); introSound.stop(); window.removeEventListener('load', whenLoaded); root().removeAttribute('data-ghost-intro'); root().removeAttribute('data-ghost-reload'); root().style.overflow = ''; headers().forEach((h) => { h.style.transition = ''; h.style.clipPath = ''; }); };
+  }, [hg, introSound, mode, fresh]);
 
   // once it is the logo it stays on the logo wherever the header puts it (the split on case studies, resizing); it only shows once the logo has held still
   const docking = !fresh || landed;
@@ -261,23 +287,25 @@ export default function SiteGhost() {
   const [navLoad, setNavLoad] = useState(false);               // a page change is loading: the ghost spins until the new page lands
   useEffect(() => {
     let wait = 0, release = 0, spinning = false;
+    const sound = createIntroSound();                          // the lo-fi beat, for as long as the page-change spin shows
     const begin = () => {                                      // astro:before-preparation: the router has started fetching the next page
       navQuietUntil = performance.now() + 60000;
       setWaving(false);                                          // a wave that was already queued is dropped
+      sound.unlock();                                            // still inside the click that started the change, so the browser lets it play
       clearTimeout(wait); clearTimeout(release);
-      wait = window.setTimeout(() => { wait = 0; spinning = true; loader.start(); setNavLoad(true); }, NAV_LOAD_AFTER);
+      wait = window.setTimeout(() => { wait = 0; spinning = true; loader.start(); setNavLoad(true); sound.begin('lofi'); sound.cue('spin'); }, NAV_LOAD_AFTER);
     };
     const landed = () => {                                     // astro:page-load: the new page is in (also fires on the first load: then nothing was started)
       navQuietUntil = performance.now() + NAV_QUIET;
       if (wait) { clearTimeout(wait); wait = 0; }
       if (!spinning) return;
-      spinning = false; loader.stop();
+      spinning = false; loader.stop(); sound.stop(1.4);   // fades out as the spin winds down
       clearTimeout(release);
       release = window.setTimeout(() => setNavLoad(false), NAV_LOAD_SETTLE);
     };
     document.addEventListener('astro:before-preparation', begin);
     document.addEventListener('astro:page-load', landed);
-    return () => { clearTimeout(wait); clearTimeout(release); document.removeEventListener('astro:before-preparation', begin); document.removeEventListener('astro:page-load', landed); };
+    return () => { sound.stop(); clearTimeout(wait); clearTimeout(release); document.removeEventListener('astro:before-preparation', begin); document.removeEventListener('astro:page-load', landed); };
   }, []);
   const asleepRef = useRef(false);
   useEffect(() => { greeter.onDone = () => { reactive.prime(); setWaving(false); }; }, []);
@@ -296,6 +324,19 @@ export default function SiteGhost() {
     return () => { clearTimeout(timer); evs.forEach((e) => window.removeEventListener(e, input)); };
   }, []);
   const [hdr, setHdr] = useState(false);                       // the cursor is over the header (all of it): curious eyes
+  const [smiling, setSmiling] = useState(false);              // the cursor is on Boo
+  const [near, setNear] = useState(false);                      // the cursor is close enough for the curious eyes (the same distance the face uses)
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const r = box.current?.getBoundingClientRect();
+      if (!r) return;
+      const x = e.clientX - (r.left + r.width / 2), d = Math.hypot(x, e.clientY - (r.top + r.height * 0.42));
+      setNear(d < REACH_PX);
+      const on = Math.abs(x) < 0.26 * r.width && Math.abs(e.clientY - (r.top + r.height / 2)) < 0.34 * r.height; // on Boo's body; the smile then holds to HAPPY_ZONE
+      setSmiling((was) => on || (was && Math.hypot(x, e.clientY - (r.top + r.height / 2)) <= HAPPY_ZONE));
+    };
+    window.addEventListener('pointermove', move, { passive: true }); return () => window.removeEventListener('pointermove', move);
+  }, []);
   const [yes, setYes] = useState(false);                         // the cursor is over something clickable: "yes, yes, open it"
   useEffect(() => {
     const CLICKABLE = 'a[href], button, [role="button"], [role="link"], summary, label[for], input:not([type="hidden"]), select, textarea, [onclick]';
@@ -303,8 +344,8 @@ export default function SiteGhost() {
       setHdr(!!(e.target as Element | null)?.closest?.('.bar-navigation, .home-navigation'));
       const el = (e.target as Element | null)?.closest?.(CLICKABLE); setYes(!!el && !el.closest('.site-ghost-box') && !el.closest('.bar-nav-logo'));
     };
-    document.addEventListener('pointerover', over, { passive: true }); document.addEventListener('pointerleave', () => { setYes(false); setHdr(false); });
-    return () => document.removeEventListener('pointerover', over);
+    window.addEventListener('pointerover', over, { capture: true, passive: true }); document.addEventListener('pointerleave', () => { setYes(false); setHdr(false); });
+    return () => window.removeEventListener('pointerover', over, true);
   }, []);
   useEffect(() => {
     const EDGE = 15;
@@ -312,7 +353,7 @@ export default function SiteGhost() {
     let lastY = 0;
     const move = (e: PointerEvent) => {
       const up = e.clientY < lastY - 2; lastY = e.clientY;
-      setEdge(e.clientX <= EDGE || e.clientY <= EDGE || e.clientX >= innerWidth - EDGE || e.clientY >= innerHeight - EDGE || (up && e.clientY < 70));
+      setEdge(e.clientX <= EDGE || e.clientY <= EDGE || e.clientX >= innerWidth - EDGE || e.clientY >= innerHeight - EDGE || (up && e.clientY < 70 && !(e.target as Element | null)?.closest?.('.bar-navigation, .home-navigation, .site-ghost-box')));   // (not while on the header itself: going up to it is not leaving)
     };
     const gone = () => { if (performance.now() < navQuietUntil) return; awayRef.current = true; setAway(true); setEdge(false); };
     const back = () => {                                         // back from away (sad): the same wave, happy
@@ -335,12 +376,17 @@ export default function SiteGhost() {
     };
   }, []);
   useEffect(() => { if (!away && !edge && !yes && !hdr && !asleep && !waving) { reactive.prime(); hdrCurious.prime(); } }, [away, edge, yes, hdr, asleep, waving]);   // back to normal: the cursor-watching starts fresh (no snapping)
-  const behavior = intro ? hg.behavior : navLoad ? loader.behavior : away ? sad : edge ? noer.behavior : giggling ? giggler.behavior : waving ? greeter.behavior : hdr ? hdrCurious : yes ? noder.behavior : asleep ? sleep : reactive;
+  const behavior = intro ? hg.behavior : navLoad ? loader.behavior : away ? sad : edge ? noer.behavior : giggling ? giggler.behavior : waving ? greeter.behavior : yes ? noder.behavior : hdr ? hdrCurious : asleep ? sleep : reactive;
+  // what Boo says in the header for each mood (sad brings its own "*sad noises*"; idle and asleep say nothing). The same order as above; smiling is the cursor on Boo itself.
+  // an interaction's line comes first; then the greeting (6s); only then the passing "curious" of a cursor that is just nearby
+  const says = big ? '' : intro ? hello : navLoad || away ? '' : edge ? '*booo says nooo*' : giggling ? '*booo giggles*' : waving ? `*${greetingNow()}*` : smiling ? '*booo smiles*' : yes ? '*booo says yes!*' : hdr ? "*booo's curious*" : hello || (near ? "*booo's curious*" : '');
   const ghost = show ? (
     <div ref={box} className="site-ghost-box" aria-hidden="true" onPointerEnter={() => { armed.current = true; }} onClick={() => { if (!big) go(); }}
-      style={{ position: 'fixed', left: big ? (pos?.left ?? -9999) : dock!.left, top: big ? (pos ? pos.top - BIG_LIFT : -9999) : dock!.top, zIndex: big ? Z_INTRO : Z_DOCK, width: gs, height: gs,
-        willChange: 'transform', cursor: big ? undefined : 'pointer', pointerEvents: big ? 'none' : 'auto', opacity: 1, transition: !fresh ? 'opacity 250ms ease' : undefined }}>
-      <GhostStage key="site-ghost" captionBox behavior={behavior} size={gs} shadow={!big} lookAt={!big} holdRadius={big ? 0 : HAPPY_ZONE} holdDelay={HAPPY_LINGER} fps={tier === 'full' ? FPS : 30} dpr={tier === 'full' ? 2 : 1} favicon={!big && tier === 'full'} reach={big ? 1 : (REACH_PX - 0.18 * gs) / (0.7 * gs)} />
+      style={{
+        position: 'fixed', left: big ? (pos?.left ?? -9999) : dock!.left, top: big ? (pos ? pos.top - BIG_LIFT : -9999) : dock!.top, zIndex: big ? Z_INTRO : Z_DOCK, width: gs, height: gs,
+        willChange: 'transform', cursor: big ? undefined : 'pointer', pointerEvents: big ? 'none' : 'auto', opacity: 1, transition: !fresh ? 'opacity 250ms ease' : undefined
+      }}>
+      <GhostStage key="site-ghost" captionBox says={says} behavior={behavior} size={gs} shadow={!big} lookAt={!big} holdRadius={big ? 0 : HAPPY_ZONE} holdDelay={HAPPY_LINGER} fps={tier === 'full' ? FPS : 30} dpr={tier === 'full' ? 2 : 1} favicon={!big && tier === 'full'} reach={big ? 1 : (REACH_PX - 0.18 * gs) / (0.7 * gs)} />
     </div>
   ) : null;
 
@@ -350,7 +396,7 @@ export default function SiteGhost() {
   return (
     <>
       {green === 'on' && createPortal(<DitherGreen api={greenApi} z={Z_INTRO - 1000} />, host)}
-      {big && pos && createPortal(<Typer text={line} dots={line === 'waking up'} left={pos.left + SIZE / 2} top={pos.top - BIG_LIFT + SIZE * TEXT_AT + TEXT_GAP} />, host)}
+      {big && pos && createPortal(<Typer size={20} speed={2.5} text={line} dots={line === 'waking up'} left={pos.left + SIZE / 2} top={pos.top - BIG_LIFT + SIZE * TEXT_AT + TEXT_GAP} />, host)}
       {ghost && createPortal(ghost, host)}
     </>
   );

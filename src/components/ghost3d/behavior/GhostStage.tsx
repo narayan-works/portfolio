@@ -182,7 +182,17 @@ void main(){ float y = position.y * uK; float r = sqrt(max(0.0, ${(BELT_RB * BEL
   );
 }
 
-export default function GhostStage({ behavior, size = 420, onLive, shadow = true, scrollLook = true, reach = 1, lookAt = false, holdRadius = 0, holdDelay = 0, fps = 0, favicon = false, dpr = 2, xray = false, captionBox = false }: { /** a see-through rectangle behind the caption text ("*sad noises*"), so it reads in front of the ghost and the page: used by the header ghost only */ captionBox?: boolean; /** see-through wireframe view of the ghost (with its head sphere and pivot) */ xray?: boolean; /** the sharpest pixel ratio the canvas may use (1 on weak devices) */ dpr?: number; /** mirror the 3D ghost into the browser tab's icon */ favicon?: boolean; /** cap the ghost at this many frames a second (0 = every display frame). On a 120Hz screen this halves the work. */ fps?: number; /** ms: it stays "over" this long after the cursor has gone past the hold radius, before it lets go */ holdDelay?: number; /** px: once the cursor is on the ghost, it still counts as being on it (the happy smile holds) until it is this far from the ghost's middle. 0 = only on the body itself. */ holdRadius?: number; /** the eyes point along the true line from the eyes to the cursor (not a screen-proportional offset from the ghost's centre) */ lookAt?: boolean; /** how far away the cursor is still noticed, in ghost-sizes (1 = about a ghost and a bit) */ reach?: number; /** glance down / up while the page scrolls (left-right stays on the cursor) */ scrollLook?: boolean; behavior: Behavior; size?: number; /** the soft ground shadow under it */ shadow?: boolean; /** hands the live cloth data to a parent, so other views can draw the same ghost */ onLive?: (live: React.MutableRefObject<Live>) => void }) {
+/** the header caption's change, like a slot machine: every letter spins through ASCII and they lock into place from left to right; leaving, the line is eaten from the right */
+const REEL = 'abcdefghkmnopqrsuvxyz0123456789#%&?+=<>/';
+const SPIN_FOR = 160, PER_LETTER = 30, PER_EATEN = 12; // ms: the whole line spins this long, then one more letter locks every so often; and, leaving, one goes every so often
+function reel(want: string, was: string, ms: number): string {
+  const spin = (c: string, i: number) => (c === ' ' || c === '*' ? c : REEL[(Math.floor(ms / 45) * 7 + i * 13) % REEL.length]);
+  if (want) { const locked = Math.floor((ms - SPIN_FOR) / PER_LETTER); return locked >= want.length ? want : Array.from(want, (c, i) => (i < locked ? c : spin(c, i))).join(''); }
+  const keep = Math.max(0, was.length - Math.floor(ms / PER_EATEN));
+  return Array.from(was.slice(0, keep), (c, i) => (i >= keep - 4 ? spin(c, i) : c)).join('');
+}
+
+export default function GhostStage({ behavior, size = 420, onLive, shadow = true, scrollLook = true, reach = 1, lookAt = false, holdRadius = 0, holdDelay = 0, fps = 0, favicon = false, dpr = 2, xray = false, captionBox = false, says = '' }: { /** a line to caption it with, in place of the behavior's own */ says?: string; /** a see-through rectangle behind the caption text ("*sad noises*"), so it reads in front of the ghost and the page: used by the header ghost only */ captionBox?: boolean; /** see-through wireframe view of the ghost (with its head sphere and pivot) */ xray?: boolean; /** the sharpest pixel ratio the canvas may use (1 on weak devices) */ dpr?: number; /** mirror the 3D ghost into the browser tab's icon */ favicon?: boolean; /** cap the ghost at this many frames a second (0 = every display frame). On a 120Hz screen this halves the work. */ fps?: number; /** ms: it stays "over" this long after the cursor has gone past the hold radius, before it lets go */ holdDelay?: number; /** px: once the cursor is on the ghost, it still counts as being on it (the happy smile holds) until it is this far from the ghost's middle. 0 = only on the body itself. */ holdRadius?: number; /** the eyes point along the true line from the eyes to the cursor (not a screen-proportional offset from the ghost's centre) */ lookAt?: boolean; /** how far away the cursor is still noticed, in ghost-sizes (1 = about a ghost and a bit) */ reach?: number; /** glance down / up while the page scrolls (left-right stays on the cursor) */ scrollLook?: boolean; behavior: Behavior; size?: number; /** the soft ground shadow under it */ shadow?: boolean; /** hands the live cloth data to a parent, so other views can draw the same ghost */ onLive?: (live: React.MutableRefObject<Live>) => void }) {
   const wrap = useRef<HTMLDivElement>(null);
   const zs = useRef<(HTMLSpanElement | null)[]>([]);
   const hs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -191,6 +201,7 @@ export default function GhostStage({ behavior, size = 420, onLive, shadow = true
   const yawRef = useRef(0), tumbleRef = useRef(0);
   const beltAmt = useRef(0), beltThick = useRef(1), beltBand = useRef(false);
   const behaviorRef = useRef(behavior); behaviorRef.current = behavior;
+  const saysRef = useRef(says); saysRef.current = says;
   const eyes: EyeParams = useMemo(() => ({ ...EYE_DEFAULTS }), []);
   const live = useRef<Live>({ d: { ...DRAPE_DEFAULTS }, eyes, paused: false, rebind: 0 });
   const look: Look = useMemo(() => ({ bg: 'green', outline: 'light', ocolor: 'blue', overlay: false }), []);
@@ -230,6 +241,7 @@ export default function GhostStage({ behavior, size = 420, onLive, shadow = true
     const hStart = [-9999, -9999, -9999], hPos = [[0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1]], HE_LIFE = 500;
     const HE_SPOTS = [[0.56, 0.06], [0.66, 0.16], [0.5, 0.17], [0.64, 0.04], [0.58, 0.23]];
     let hSpot = -1;
+    let reelTo = '', reelFrom = '', reelAt = 0;   // the header caption's slot-machine change
     let overSticky = false, outSince = 0, capV = 0, capText = '', weightV = 1, tiltV = 0, hLast = 0, spiralV = 0, wind = 0, lastExpr: Expression | null = null, last = t0, joy = 0, arch = 1, zFade = 0, yawCur = 0, pill = 0, bridge = 0, thick = 1, bThick = 1, dirX = 0, dirY = 0, scrollW = 0, dragW = 0;
     let lastWork = 0;
     const tick = (now: number) => {
@@ -307,13 +319,31 @@ export default function GhostStage({ behavior, size = 420, onLive, shadow = true
       wind += (windT - wind) * (1 - Math.exp(-dt / 0.35)); live.current.d.wind = wind;
       bridge += (bridgeT - bridge) * (1 - Math.exp(-dt / 0.15));
       thick += (thickT - thick) * (1 - Math.exp(-dt / 0.15)); bThick += (bThickT - bThick) * (1 - Math.exp(-dt / 0.15));
-      beltAmt.current += (beltT - beltAmt.current) * (1 - Math.exp(-dt / 0.22)); beltThick.current = bThick; beltBand.current = bandT;
+      beltAmt.current = exact && beltT <= 0 ? 0 : beltAmt.current + (beltT - beltAmt.current) * (1 - Math.exp(-dt / 0.22)); beltThick.current = bThick; beltBand.current = bandT;
       live.current.d.headX = headXT; live.current.d.hemX = hemXT; live.current.d.headSpin = headSpinT; live.current.d.headTurn = headTurnT; live.current.d.headPitch = headPitchT; live.current.d.hemPitch = hemPitchT; live.current.d.lift = liftT; live.current.d.liftHem = liftHemT;
       { const H = handsRef.current, kh = 1 - Math.exp(-dt / 0.09); H.amt += (handsT - H.amt) * kh; H.raise += (raiseT - H.raise) * kh; H.wave = waveT; H.back = backT; H.pitch = pose.pitch ?? 0; }
       // the caption: a quiet line of text beside the head that fades in and out and floats a little
-      capV += (capAmtT - capV) * (1 - Math.exp(-dt / 0.35));
-      if (capT && capT !== capText && cap.current) { capText = capT; cap.current.textContent = capT; }
-      if (cap.current) cap.current.style.opacity = String(capV);
+      if (captionBox && size < 200 && cap.current && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const want = saysRef.current || (capAmtT > 0.5 ? capT : '');
+        if (want !== reelTo) {
+          reelFrom = cap.current.textContent ?? ''; reelTo = want; reelAt = now;
+          if (want) cap.current.style.fontSize = want.length > 22 ? '12px' : '14px';   // (a long line is set smaller, to stop short of the links)
+        }
+        const text = reel(reelTo, reelFrom, now - reelAt);
+        if (text !== cap.current.textContent) cap.current.textContent = text;
+        capV = text ? 1 : 0; cap.current.style.opacity = String(capV);
+      } else {
+        const line = saysRef.current || capT;
+        capV += ((saysRef.current ? 1 : capAmtT) - capV) * (1 - Math.exp(-dt / 0.35));
+        if (line && line !== capText && cap.current) { capText = line; cap.current.textContent = line; if (captionBox && size < 200) cap.current.style.fontSize = line.length > 22 ? '12px' : '14px'; }   // (a long line in the header is set smaller, to stop short of the links)
+        if (cap.current) cap.current.style.opacity = String(capV);
+      }
+      // in the header the line only shows where there is clear room for it: never on a phone, nor where it would reach (or nearly reach) a link
+      if (captionBox && size < 200 && cap.current && capV > 0.01) {
+        const r = cap.current.getBoundingClientRect(), GAP = 12;
+        const crowded = innerWidth <= 640 || Array.from(document.querySelectorAll('.bar-nav-link, .bar-navigation .bar-theme, .home-navigation a + a')).some((el) => { const l = el.getBoundingClientRect(); return l.width > 0 && l.left < r.right + GAP && l.right > r.left - GAP && l.top < r.bottom && l.bottom > r.top; });
+        cap.current.style.visibility = crowded ? 'hidden' : 'visible';
+      }
       weightV += (weightT - weightV) * (1 - Math.exp(-dt / 0.2)); const wv = Math.round(EYE_DEFAULTS.lineWeight * weightV * 50) / 50;
       tiltV += (tiltT - tiltV) * (1 - Math.exp(-dt / 0.2)); const tv = Math.round(tiltV * 2) / 2;
       spiralV += (spiralT - spiralV) * (1 - Math.exp(-dt / 0.18));
@@ -329,7 +359,7 @@ export default function GhostStage({ behavior, size = 420, onLive, shadow = true
     return () => cancelAnimationFrame(raf);
   }, [size]);
 
-  const small = size < 200;   // at the logo's size the caption is a readable 14px line beside the head (above the head and a little to the right, sloping down to the right, not a tiny rotated one over the face)
+  const small = size < 200;   // at the logo's size the caption is a readable 14px line: level, inside the header beside the logo for the header ghost, otherwise above the head and a little to the right
   return (
     // the caption sits outside the moving part, so it stays perfectly still while the ghost floats and sways
     <div style={{ position: 'relative', width: size, height: size }}>
@@ -355,7 +385,7 @@ export default function GhostStage({ behavior, size = 420, onLive, shadow = true
           ))}
         </div>
       </div>
-      <span ref={cap} style={{ position: 'absolute', left: small ? '74%' : '68%', top: small ? '17%' : '20%', transform: small ? 'translateX(-50%) rotate(12deg)' : 'translateX(-50%) rotate(30deg)', opacity: 0, whiteSpace: 'nowrap', pointerEvents: 'none', font: `600 ${Math.max(Math.round(size * 0.045), 14)}px ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif`, color: EYE_DEFAULTS.color, willChange: 'opacity', ...(captionBox ? { padding: small ? '2px 7px' : '3px 9px', background: 'color-mix(in srgb, var(--bg-primary, #fff) 40%, transparent)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' } : {}) }} />
+      <span ref={cap} style={{ position: 'absolute', left: small ? '74%' : '68%', top: small ? '17%' : '20%', transform: small ? 'translateX(-50%) rotate(12deg)' : 'translateX(-50%) rotate(30deg)', opacity: 0, whiteSpace: 'nowrap', pointerEvents: 'none', font: `600 ${Math.max(Math.round(size * 0.045), 14)}px ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif`, color: EYE_DEFAULTS.color, willChange: 'opacity', ...(small && captionBox ? { left: '86%', top: 'calc(56% + 5px)', transform: 'none', lineHeight: '18px', font: '400 14px "Google Sans", var(--font-sans), sans-serif', letterSpacing: '-0.01em', color: 'color-mix(in srgb, var(--text-primary) 35%, #7d7b77)', willChange: 'auto', background: 'none', backdropFilter: 'none' } : {}) }} />
     </div>
   );
 }

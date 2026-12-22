@@ -3,6 +3,7 @@ import SpeedInsights from "@vercel/speed-insights/astro";
 import "../styles/global.css";
 import CustomCursor from "../components/CustomCursor.astro";
 import ScrollRail from "../components/ScrollRail.astro";
+import SectionProgress from "../components/SectionProgress.astro";
 import AgentationDev from "../components/AgentationDev";
 import ScootchDev from "../components/ScootchDev";
 import { ViewTransitions } from "astro:transitions";
@@ -181,6 +182,7 @@ const canonicalImageURL = new URL(image, Astro.site || "https://narayan.works")
 	<body>
 		<CustomCursor />
 		<ScrollRail />
+		<SectionProgress />
 		{import.meta.env.DEV && <AgentationDev client:only="react" />}
 		{import.meta.env.DEV && <ScootchDev client:only="react" />}
 		<div class={`universal-layout ${fullWidth ? "full-width" : ""}`}>

@@ -5,7 +5,7 @@ import { sleep } from './sleep';
 
 const SLEEP_FOR = 1.7;     // seconds it sleeps first (eyes shut, zzz) before it wakes
 const WAKE = 0.5;          // seconds the eyes take to open and it stirs, before the loading spin starts
-const LOAD_FOR = 1.5;      // seconds the Loading spin runs AT LEAST (if the page is quicker than this, it still plays that long); if the page is still loading, the spin carries on until it is ready
+const LOAD_FOR = 1.5 + 360 / 330;  // (the second term is one extra full turn at the spin's 330 deg/s) seconds the Loading spin runs AT LEAST (if the page is quicker than this, it still plays that long); if the page is still loading, the spin carries on until it is ready
 const HAND_OFF = 300;      // degrees round (of the last turn, on its way to the front at 360) at which the greeting begins: the eyes change to the smile arcs from here
 const LEAVE_AT = 1.95;     // seconds into the greeting at which the hands start going back: the flight to the logo starts here too
 const BAND_LEAD = 0.25;    // seconds BEFORE the spin starts to wind down that the band starts running back into the face
@@ -20,6 +20,7 @@ const smooth = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c 
  */
 export const createHomeGreeting = () => {
   const load = createLoading(), hi = createGreeting();
+  let turnT = 0, turnYaw = 0, maxSleep = 0, tapped = false, slept = SLEEP_FOR;
   let sleepy = true, bandT = -1, phase: 'sleep' | 'wake' | 'run' = 'run', t0 = 0, left = false, tHand = 0, start = 0, lastT = 0, pending = true, stopped = false, low = false, greeting = false, over = true;
   let held: Partial<ReturnType<Behavior>> | null = null; // the eyes as they were while spinning
   let bandFull = { belt: 1, beltThick: 7.6 };                // the band as it was at full size
@@ -29,6 +30,10 @@ export const createHomeGreeting = () => {
     onDone: (() => {}) as () => void,
     /** fires once, when it starts to wake (the "waking up…" text comes in now) */
     onWake: (() => {}) as () => void,
+    /** fires every frame: how far it has turned since the last one (degrees), how fast (deg/s), and the angle it is at */
+    onTurn: (() => {}) as (deg: number, speed: number, yaw: number) => void,
+    /** fires once, as the loading spin starts */
+    onSpin: (() => {}) as () => void,
     /** fires once, as the hands start going back: the ghost can start for the logo now */
     onLeave: (() => {}) as () => void,
     /** fires once, at the moment the spin hands over to the greeting (the load -> hi transition) */
@@ -38,22 +43,27 @@ export const createHomeGreeting = () => {
     /** the first-load version sleeps and wakes first; set false (a reload) to go straight to the loading spin */
     get sleepy() { return sleepy; }, set sleepy(v: boolean) { sleepy = v; },
     play() { pending = true; },
+    /** > 0: it sleeps until `wake()` is called, or for this many seconds at most. 0: it wakes on its own schedule */
+    set maxSleep(v: number) { maxSleep = v; },
+    wake() { tapped = true; },
     /** already seen this visit: no intro, just the idle ghost */
     skip() { pending = false; over = true; },
     behavior: ((t, ctx) => {
+      const frame = ((): ReturnType<Behavior> => {
       if (t < lastT && !over) pending = true; // re-selected mid-way: its clock restarted (but once it is over, a restarted clock - e.g. the ghost being redrawn at the logo's size - must not play it again)
       lastT = t;
       if (pending) {
         pending = false; t0 = t; start = t; stopped = false; greeting = false; over = false; phase = sleepy ? 'sleep' : 'run'; bandT = -1; if (!sleepy && !load.running) load.start(); // it sleeps first; the loading spin starts when it has woken
+        if (!sleepy) setTimeout(() => api.onSpin(), 0);
       }
       if (phase !== 'run') {
         const q = t - t0;
-        if (phase === 'sleep' && q >= SLEEP_FOR) { phase = 'wake'; setTimeout(() => api.onWake(), 0); }
-        if (phase === 'wake' && q >= SLEEP_FOR + WAKE) { phase = 'run'; start = t; if (!load.running) load.start(); }
+        if (phase === 'sleep' && (tapped || q >= (maxSleep || SLEEP_FOR))) { phase = 'wake'; slept = q; setTimeout(() => api.onWake(), 0); }
+        if (phase === 'wake' && q >= slept + WAKE) { phase = 'run'; start = t; if (!load.running) load.start(); setTimeout(() => api.onSpin(), 0); }
         else {
           const fade = smooth(q / FADE_IN);
           if (phase === 'sleep') return { ...sleep(t, ctx), fade };
-          return { pose: { ...REST, y: Math.sin(t * 0.9) * 0.008, scale: 1 + 0.025 * Math.sin(Math.PI * smooth((q - SLEEP_FOR) / WAKE)) }, expression: 'happy', joy: 0, zzz: 0, fade }; // the eyes open, a little stretch
+          return { pose: { ...REST, y: Math.sin(t * 0.9) * 0.008, scale: 1 + 0.025 * Math.sin(Math.PI * smooth((q - slept) / WAKE)) }, expression: 'happy', joy: 0, zzz: 0, fade }; // the eyes open, a little stretch
         }
       }
       const p = t - start;
@@ -78,6 +88,11 @@ export const createHomeGreeting = () => {
       const gf = hi.behavior(t, ctx);
       if (!load.facing) { const f = load.behavior(t, ctx); return { ...gf, yaw: f.yaw, wind: f.wind, ...bandNow(p) }; }
       return { ...gf, ...bandNow(p) };
+      })();
+      const yaw = frame.yaw ?? 0, dt = t - turnT;
+      if (dt > 0 && dt < 0.2) { const deg = Math.abs(((yaw - turnYaw + 540) % 360) - 180); api.onTurn(deg, deg / dt, yaw); }
+      turnT = t; turnYaw = yaw;
+      return frame;
     }) as Behavior,
   };
   return api;

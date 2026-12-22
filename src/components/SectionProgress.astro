@@ -1,0 +1,195 @@
+---
+// "Where am I" pill for case studies: a small bento at the bottom centre of the screen with a ring that fills as you read the
+// current section, the section's name, and a chevron that opens the full list of sections (click one to go there).
+// Same sections and accent colour as the scroll rail (ProjectLayout writes them as #case-sections JSON), same colours as the rail
+// (the --rail-* vars: dark on the light theme, off-white on the dark one), and the same "section nearest the middle of the window"
+// rule, so the pill and the rail's tall dot always agree. Hidden on pages without sections, and until the first section is reached.
+// Persisted across page changes (transition:persist); the script re-reads the sections on every astro:page-load.
+---
+
+<div class="section-progress" id="section-progress" aria-hidden="true" transition:persist="section-progress">
+	<ul class="sp-menu"></ul>
+	<button type="button" class="sp-pill" tabindex="-1">
+		<svg class="sp-ring" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+			<circle class="sp-ring-track" cx="12" cy="12" r="9" />
+			<circle class="sp-ring-fill" cx="12" cy="12" r="9" pathLength="100" />
+		</svg>
+		<span class="sp-label"></span>
+		<svg class="sp-chev" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6.5 8 10.5 12 6.5" /></svg>
+	</button>
+</div>
+
+<script>
+	import { play } from "cuelume";
+	const w = window as any;
+
+	type Sec = { el: HTMLElement; label: string };
+	let secs: Sec[] = [];
+	let color = "";
+	let active = -1;
+	let raf = 0;
+	let lastLabel = "";
+
+	const root = () => document.getElementById("section-progress");
+	const pill = () => root()?.querySelector<HTMLButtonElement>(".sp-pill") ?? null;
+	const menu = () => root()?.querySelector<HTMLElement>(".sp-menu") ?? null;
+	const closeMenu = () => { menu()?.classList.remove("is-open"); root()?.classList.remove("is-open"); };
+
+	function read() {
+		secs = [];
+		color = "";
+		try {
+			const data = JSON.parse(document.getElementById("case-sections")?.textContent || "null") as { color?: string; sections: { id: string; label: string }[] } | null;
+			secs = (data?.sections ?? []).flatMap((s) => { const el = document.getElementById(s.id); return el ? [{ el, label: s.label }] : []; });
+			color = data?.color || "";
+		} catch { /* no sections */ }
+		const r = root(), m = menu();
+		if (!r || !m) return;
+		r.classList.toggle("has-sections", secs.length > 0);
+		r.style.setProperty("--sp-accent", color || "var(--accent-secondary)");
+		m.textContent = "";
+		secs.forEach((s, i) => {
+			const li = document.createElement("li"), b = document.createElement("button");
+			b.type = "button"; b.className = "sp-item";
+			b.innerHTML = '<span class="sp-item-pill"></span>';
+			const t = document.createElement("span"); t.className = "sp-item-text"; t.textContent = s.label; b.append(t);
+			b.addEventListener("click", () => {
+				play("select");
+				closeMenu();
+				const el = s.el;
+				if (w.lenis) w.lenis.scrollTo(el, { offset: -innerHeight / 2 + el.offsetHeight / 2 + 70, duration: 1.2 });
+				else scrollTo({ top: el.getBoundingClientRect().top + scrollY - innerHeight / 2 + el.offsetHeight / 2 + 70, behavior: "smooth" });
+			});
+			li.append(b); m.append(li);
+		});
+		active = -1; lastLabel = "";
+		update();
+	}
+
+	// the reading line is the middle of the window; section i is current from its middle to the next one's middle (as the rail),
+	// so progress runs smoothly 0 -> 1 across that stretch. First section: from the top of the page; last: to the bottom.
+	function update() {
+		raf = 0;
+		const r = root(), p = pill();
+		if (!r || !p) return;
+		if (!secs.length) { r.classList.remove("is-on"); return; }
+		const T = scrollY + innerHeight / 2;
+		const mids = secs.map((s) => { const b = s.el.getBoundingClientRect(); return b.top + scrollY + b.height / 2; });
+		const top0 = secs[0].el.getBoundingClientRect().top + scrollY;
+		const doc = document.documentElement.scrollHeight;
+		let a = 0;
+		mids.forEach((m, i) => { if (m <= T) a = i; });
+		if (scrollY + innerHeight >= doc - 60) a = secs.length - 1;
+		const start = a === 0 ? top0 : mids[a];
+		const end = a === secs.length - 1 ? doc - innerHeight / 2 : mids[a + 1];
+		let f = end > start ? (T - start) / (end - start) : 0;
+		if (scrollY + innerHeight >= doc - 60) f = 1;
+		f = Math.max(0, Math.min(1, f));
+
+		const beforeFirst = T < top0;                                       // still in the title block: nothing to say yet
+		r.classList.toggle("is-on", !beforeFirst);
+		r.style.setProperty("--sp-p", String(f));
+		r.style.setProperty("--sp-fill", (f * 100).toFixed(1));
+		r.classList.toggle("is-done", f >= 0.995);
+		const label = secs[a].label;
+		if (label !== lastLabel) {
+			const span = r.querySelector<HTMLElement>(".sp-label")!;
+			span.textContent = label;
+			if (lastLabel) { span.classList.remove("flip"); void span.offsetWidth; span.classList.add("flip"); }
+			lastLabel = label;
+		}
+		if (a !== active) {
+			active = a;
+			menu()?.querySelectorAll(".sp-item").forEach((it, i) => it.classList.toggle("is-active", i === a));
+		}
+
+		// keep clear of the footer, as the rail does
+		const footer = document.querySelector<HTMLElement>(".site-footer");
+		const lift = footer ? Math.max(0, innerHeight - footer.getBoundingClientRect().top) : 0;
+		r.style.setProperty("--sp-lift", lift + "px");
+	}
+	const queue = () => { if (!raf) raf = requestAnimationFrame(update); };
+
+	function bindOnce() {
+		const r = root(), p = pill();
+		if (!r || !p || r.dataset.bound) return;
+		r.dataset.bound = "1";
+		addEventListener("scroll", queue, { passive: true });
+		addEventListener("resize", queue);
+		new ResizeObserver(queue).observe(document.body);                   // images / fonts moved the sections
+		p.addEventListener("click", () => { play("select", { emphasis: "subtle" }); menu()?.classList.toggle("is-open"); r.classList.toggle("is-open"); });
+		document.addEventListener("pointerdown", (e) => { if (!(e.target as HTMLElement).closest?.("#section-progress")) closeMenu(); }, true);
+		document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+	}
+	document.addEventListener("astro:page-load", () => { bindOnce(); closeMenu(); read(); setTimeout(update, 300); });
+</script>
+
+<style is:global>
+	.section-progress {
+		--sp-bg: #f3f2ee; --sp-ink: #1a1a1a; --sp-muted: rgba(26, 26, 26, 0.55); --sp-track: rgba(26, 26, 26, 0.14); --sp-edge: rgba(255, 255, 255, 0.08);
+		position: fixed;
+		left: max(16px, calc((100vw - 750px) / 2));                        /* the left edge of the 750px content column, like the header bar above it (the dev-only Agentation toolbar sits at the bottom centre) */
+		bottom: 20px;
+		z-index: 15000;                                                    /* with the scroll rail: above the sidebar column, under the header */
+		transform: translateY(calc(var(--sp-lift, 0px) * -1));
+		display: none;
+		flex-direction: column;
+		align-items: flex-start;
+		max-width: calc(100vw - 32px);
+		font-family: "Google Sans", var(--font-sans), sans-serif;
+	}
+	/* as the rail: off-white on the dark theme, dark on the (cream) light theme so it never blends into the page */
+	[data-theme="light"] .section-progress { --sp-bg: #1d1d1b; --sp-ink: #f3f2ee; --sp-muted: rgba(243, 242, 238, 0.55); --sp-track: rgba(243, 242, 238, 0.18); --sp-edge: rgba(0, 0, 0, 0.1); }
+	.section-progress.has-sections.is-on { display: flex; animation: sp-in 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+	@keyframes sp-in { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+
+	.sp-pill {
+		display: flex; align-items: center; gap: 10px;
+		width: max-content; max-width: 100%;
+		padding: 7px 12px 7px 9px;
+		border: 0; border-radius: 14px;
+		background: var(--sp-bg); color: var(--sp-ink);
+		outline: 1px solid var(--sp-edge); outline-offset: -1px;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 6px 20px rgba(0, 0, 0, 0.18);
+		font: 500 13px/1.2 "Google Sans", var(--font-sans), sans-serif; letter-spacing: -0.005em;
+		cursor: pointer; -webkit-tap-highlight-color: transparent;
+		opacity: 0.92; transition: opacity 0.25s ease;
+	}
+	.sp-pill:hover, .section-progress.is-open .sp-pill { opacity: 1; }
+	.sp-ring { flex: none; display: block; transform: rotate(-90deg); }
+	.sp-ring circle { fill: none; stroke-width: 2.5; }
+	.sp-ring-track { stroke: var(--sp-track); }
+	.sp-ring-fill { stroke: var(--sp-accent, #e05105); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--sp-fill, 0)); transition: stroke-dashoffset 0.12s linear, stroke 0.3s ease; }
+	.section-progress.is-done .sp-ring-fill { stroke: var(--sp-ink); }
+	.sp-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.sp-label.flip { animation: sp-flip 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+	@keyframes sp-flip { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+	.sp-chev { flex: none; margin-left: 2px; color: var(--sp-muted); transition: rotate 0.25s cubic-bezier(0.22, 1, 0.36, 1); rotate: 180deg; }
+	.sp-chev path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+	.section-progress.is-open .sp-chev { rotate: 0deg; }
+
+	/* the section list: opens upwards, same grey-box language as the pill */
+	.sp-menu {
+		list-style: none; padding: 8px;
+		width: max-content; min-width: 190px; max-width: calc(100vw - 32px); box-sizing: border-box;
+		background: var(--sp-bg); color: var(--sp-ink); border-radius: 14px;
+		outline: 1px solid var(--sp-edge); outline-offset: -1px;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 10px 28px rgba(0, 0, 0, 0.22);
+		transform-origin: bottom left; opacity: 0; scale: 0.94; translate: 0 6px; pointer-events: none; visibility: hidden;
+		transition: opacity 0.15s ease, scale 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), translate 0.25s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.25s;
+		position: absolute; bottom: 100%; left: 0; margin: 0 0 8px;
+	}
+	.sp-menu.is-open { opacity: 1; scale: 1; translate: 0 0; pointer-events: auto; visibility: visible; transition-delay: 0s; }
+	.sp-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 9px; background: none; color: inherit; text-align: left; cursor: pointer; font: 500 13px/1.2 "Google Sans", var(--font-sans), sans-serif; -webkit-tap-highlight-color: transparent; }
+	.sp-item:hover { background: var(--sp-track); }
+	.sp-item-pill { flex: none; width: 5px; height: 5px; border-radius: 3px; background: var(--sp-muted); opacity: 0.6; transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, opacity 0.25s ease; }
+	.sp-item-text { opacity: 0.6; white-space: nowrap; transition: opacity 0.25s ease; }
+	.sp-item.is-active .sp-item-pill { height: 14px; opacity: 1; background: var(--sp-accent, #e05105); }
+	.sp-item.is-active .sp-item-text { opacity: 1; font-weight: 700; }
+
+	@media (prefers-reduced-motion: reduce) {
+		.section-progress.has-sections.is-on, .sp-label.flip { animation: none; }
+		.sp-ring-fill, .sp-chev, .sp-menu { transition: none; }
+	}
+	@media print { .section-progress { display: none !important; } }
+</style>
